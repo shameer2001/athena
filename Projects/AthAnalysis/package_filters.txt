@@ -243,6 +243,7 @@
 
 # For running ClusterML inference on DAOD datasets
 + Calorimeter/CaloClusterCorrection
++ Calorimeter/CaloInterface
 
 #
 ### Onnxruntime Service
