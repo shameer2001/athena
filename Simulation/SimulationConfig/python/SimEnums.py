@@ -27,6 +27,9 @@ class CavernBackground(FlagEnum):
     WriteWorld = 'WriteWorld'
     SignalWorld = 'SignalWorld'
 
+class InDetParameterization(FlagEnum):
+    noFatrasG4 = 0
+    useFatrasG4 = 1
 
 class LArParameterization(FlagEnum):
     NoFrozenShowers = 0
