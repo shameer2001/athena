@@ -7,6 +7,8 @@
 import json
 import random
 import os
+import copy
+from collections import defaultdict
 
 def load_json(file_path = "Geometry.json"):
 
@@ -60,6 +62,127 @@ def find(bec = None, layer_disk = None, phi = None, eta = None, side = None, asd
         json.dump(selected_data, f, indent=4)
 
     return IDs
+
+def pick_one_random_module_per_stave_and_petal(n=2, infile = "StripGeometry.json", outfile = "two_random_modules_per_stave_and_petal.json"):
+
+    data = load_json(infile)
+
+    barrel_modules = defaultdict(list)
+    endcap_modules = defaultdict(list)
+
+    # ---- Group modules into barrel and endcaps ----
+    for ID, info in data.items():
+
+        info["Decimal_ID"] = str(int(ID, 16))
+
+        # Barrel
+        if int(info["BEC"]) == 0:
+            barrel_modules[(int(info["LayerDisk"]), int(info["PhiModule"]))].append((ID, info))
+
+        # Endcap
+        if abs(int(info["BEC"])) == 2:
+            endcap_modules[(int(info["BEC"]), int(info["LayerDisk"]), int(info["PhiModule"]))].append((ID, info))
+
+    selected = {}
+
+    # ---- Barrel selection ----
+    for key, group in barrel_modules.items():
+        # pick 1 random module
+        ID1, info1 = random.choice(group)
+        info1["Decimal_ID"] = str(int(ID1, 16))
+        selected[ID1] = info1
+
+        
+        if n>1:
+            ID2, info2 = random.choice(group)
+            info2["Decimal_ID"] = str(int(ID2, 16))
+            selected[ID2] = info2
+
+
+        #side1 = int(info1["Side"])
+        #opp_side = 1 - side1
+
+        ## find matching module on opposite side
+        #opp_candidates = [(ID, i) for ID,i in group if int(i["Side"]) == opp_side]
+
+        #if opp_candidates:  # only if exists opposite side
+        #    ID2, info2 = random.choice(opp_candidates)
+        #    selected[ID1] = info1
+        #    selected[ID2] = info2
+
+    # ---- Endcap selection ----
+    for key, group in endcap_modules.items():
+        ID1, info1 = random.choice(group)
+        info1["Decimal_ID"] = str(int(ID1, 16))
+        selected[ID1] = info1
+
+        if n>1:
+            ID2, info2 = random.choice(group)
+            info2["Decimal_ID"] = str(int(ID2, 16))
+            selected[ID2] = info2
+
+
+        #side1 = int(info1["Side"])
+        #opp_side = 1 - side1
+
+        #opp_candidates = [(ID, i) for ID,i in group if int(i["Side"]) == opp_side]
+
+        #if opp_candidates:
+        #    ID2, info2 = random.choice(opp_candidates)
+        #    selected[ID1] = info1
+        #    selected[ID2] = info2
+
+    # ---- Write JSON ----
+    with open(outfile, "w") as f:
+        json.dump(selected, f, indent=4)
+
+    return selected
+    
+def pick_one_per_stave_and_opposite_side(infile="StripGeometry.json", outfile="two_modules_opposite_sides.json"):
+    
+    # 1. Load Data
+    with open(infile, 'r') as f:
+        data = json.load(f)
+
+    # 2. Group Data
+    # Structure: groups[(BEC, Layer, Phi)][Eta] = { Side: (ID, Info) }
+    groups = defaultdict(lambda: defaultdict(dict))
+
+    for ID, info in data.items():
+        info["Decimal_ID"] = str(int(ID, 16))
+
+        bec = int(info["BEC"])
+        # Filter for Barrel (0) and Endcaps (+-2)
+        if bec == 0 or abs(bec) == 2:
+            key = (bec, int(info["LayerDisk"]), int(info["PhiModule"]))
+            eta = int(info["EtaModule"])
+            side = int(info["Side"])
+            groups[key][eta][side] = (ID, info)
+
+    selected = {}
+
+    # 3. Select Random Stereo Pair per Group
+    for key, eta_map in groups.items():
+        # Find Eta indices that have both Side 0 and Side 1
+        valid_etas = [eta for eta, sides in eta_map.items() if 0 in sides and 1 in sides]
+        
+        if valid_etas:
+            # Pick one random Eta location
+            picked_eta = random.choice(valid_etas)
+            
+            # Add both sides to selection
+            id_0, info_0 = eta_map[picked_eta][0]
+            id_1, info_1 = eta_map[picked_eta][1]
+            
+            selected[id_0] = info_0
+            selected[id_1] = info_1
+
+    # 4. Write Output
+    with open(outfile, "w") as f:
+        json.dump(selected, f, indent=4)
+
+    return selected
+    
 
 def merge(file_1 = "Geometry_1.json", file_2 = "Geometry_2.json", output_file = "Geometry_merge.json"):
     
@@ -129,7 +252,7 @@ def generate_uncorr(fractions = [], input_data = "Geometry.json", prefix = "Geom
     '''
     
     if output_dir is None:
-        raise ValueError("No output_dir was provided.")
+        raise ValueError(f"No output_dir was provided.")
 
     IDs = []
     for frac in sorted(fractions):
@@ -156,7 +279,7 @@ def generate_corr(fractions = [], input_data = "geometry.json", prefix = "Geomet
     '''
     
     if output_dir is None:
-        raise ValueError("No output_dir was provided.")
+        raise ValueError(f"No output_dir was provided.")
     
     not_selected_yet_file=f"{output_dir}/{prefix}_not_selected.json"
 
@@ -176,14 +299,15 @@ def generate_corr(fractions = [], input_data = "geometry.json", prefix = "Geomet
         else:
             new_frac = frac_convertor(frac, input_data, output_files[i-1], not_selected_yet_file)
 
-            select_random(new_frac, not_selected_yet_file, output_file_temp, seed)
+            data_temp = select_random(new_frac, not_selected_yet_file, output_file_temp, seed)
             data_not_masked = difference(not_selected_yet_file, output_file_temp, not_selected_yet_file)
 
             data = merge(output_files[i-1], output_file_temp, output_file)
             output_files.append(output_file)
 
             os.remove(output_file_temp)
-
+            del data_temp
+            
         IDs.append(data)
 
         if i == len(fractions) - 1:
@@ -252,6 +376,260 @@ def frac_convertor(frac = None, file_1 = "Geometry.json", file_2 = "Selected_geo
 
     return new_frac
 
+
+
+
+
+
+
+def select_random_staves_and_petals(input_data=None, output_file=None, asdec = None):
+    data = {}
+
+    with open(input_data) as f:
+        if input_data.endswith(".json"):
+            data = json.load(f)
+        else:
+            print("Unexpected input file or format.")
+            return []
+
+    IDs = []
+
+
+    barrel_side_in_eta = -99
+    barrel_side_in_eta = random.randint(0,1) 
+
+    for i in range(4):
+        barrel_layer = random.randint(0,3)
+        barrel_phi = -99
+
+        if(barrel_layer == 0):
+                barrel_phi = random.randint(0, 27)   
+        elif(barrel_layer == 1):
+                barrel_phi = random.randint(0, 39)
+        elif(barrel_layer == 2):
+                barrel_phi = random.randint(0, 55)
+        elif(barrel_layer == 3):
+                barrel_phi = random.randint(0, 71)
+
+        barrel_side = random.randint(0,1)
+
+        for ID, info in data.items():
+            #print(f"LayerDisk = {barrel_layer}, PhiModule = {barrel_phi}, and Side = {barrel_side}")
+            correct_barrel_side_in_eta = False
+
+            if barrel_side_in_eta == 0:
+                correct_barrel_side_in_eta = int(info["EtaModule"]) < 0
+            if barrel_side_in_eta == 1:
+                correct_barrel_side_in_eta = int(info["EtaModule"]) > 0
+
+            if info["BEC"] != str(0) or info["LayerDisk"] != str(barrel_layer) or info["PhiModule"] != str(barrel_phi) or info["Side"] != str(barrel_side) or (not correct_barrel_side_in_eta):
+                continue
+
+            if asdec:
+                info["Decimal_ID"] = str(int(ID, 16))
+
+            IDs.append(ID)
+
+
+    for i in range(4):
+
+        ec_layer = random.randint(0,5)
+        ec_phi = random.randint(0, 63)
+        ec_side = random.randint(0,1)
+
+        pick_side = random.randint(0,1)
+        if pick_side == 0:
+            eta_side = -2
+        else:
+            eta_side = 2
+
+        pick_petal = random.randint(0,31)
+
+        #print(f"LayerDisk = {ec_layer}, PhiModule = {ec_phi}, and Side = {ec_side}")
+        for ID, info in data.items():
+            inner_petal_layer = False
+            if((int(info["EtaModule"]) > 9)):
+                inner_petal_layer = True
+                #print(inner_petal_layer)
+
+            outer_petal_layer = False
+            if((int(info["EtaModule"]) < 10) and (int(info["EtaModule"]) > -1)):
+                outer_petal_layer = True
+                #print(int(info["EtaModule"]))
+            
+            #if info["BEC"] != str(eta_side) or info["LayerDisk"] != str(ec_layer) or info["PhiModule"] != str(pick_petal) or info["Side"] != str(ec_side):
+            #    continue
+            
+            if info["BEC"] != str(eta_side) or info["LayerDisk"] != str(ec_layer) or ((inner_petal_layer and info["PhiModule"] not in [str(2 * pick_petal), str(2 * pick_petal + 1)]) or (outer_petal_layer and info["PhiModule"] != str(pick_petal))) or info["Side"] != str(ec_side):
+                continue
+
+            if asdec:
+                info["Decimal_ID"] = str(int(ID, 16))
+
+            IDs.append(ID)
+
+    with open(output_file, "w") as f:
+        selected_data = {ID: data[ID] for ID in IDs}
+        json.dump(selected_data, f, indent=4)
+
+    return IDs
+
+
+
+
+def select_random_modules_from_each_staves_and_petals(
+        input_data=None,
+        mode="one",                # "one", "two", "back_to_back"
+        output_file=None,
+        asdec=None
+    ):
+
+    # "one" = one random module from each stave and each petal
+    # "two" = two random modules from each stave and each petal
+    # "back_to_back" = two random modules that are back to back i.e. stereo modules
+
+    data = {}
+    try:
+        with open(input_data) as f:
+            data = json.load(f)
+    except Exception as e:
+        print(f"Error loading file: {e}")
+        return []
+
+    IDs = []
+    excluded_keys = {"Side", "Decimal_ID"}
+
+    # BARREL SECTION
+    phi_ranges = {0: 28, 1: 40, 2: 56, 3: 72}
+
+    for barrel_layer, total_phis in phi_ranges.items():
+        for barrel_phi in range(total_phis):
+            for barrel_side_in_eta in range(2):
+                stave_module_list = []
+                barrel_side_filter = str(random.randint(0, 1))
+
+                for ID, info in data.items():
+                    info_bec = str(info.get("BEC", ""))
+                    info_layer = str(info.get("LayerDisk", ""))
+                    info_phi = str(info.get("PhiModule", ""))
+                    info_side = str(info.get("Side", ""))
+                    eta_mod = int(info.get("EtaModule", 0))
+
+                    if info_bec != "0": continue
+                    if info_layer != str(barrel_layer): continue
+                    if info_phi != str(barrel_phi): continue
+
+                    correct_eta_side = (eta_mod < 0) if barrel_side_in_eta == 0 else (eta_mod > 0)
+                    if not correct_eta_side: continue
+
+                    if mode == "one" and info_side != barrel_side_filter:
+                        continue
+
+                    if asdec:
+                        info["Decimal_ID"] = str(int(ID, 16))
+
+                    stave_module_list.append(ID)
+
+                if not stave_module_list:
+                    continue
+
+                if mode == "one":
+                    IDs.append(random.choice(stave_module_list))
+                elif mode == "two":
+                    IDs.append(random.choice(stave_module_list))
+                    IDs.append(random.choice(stave_module_list))
+                elif mode == "back_to_back":
+                    back_to_back_map = {}
+                    for mod_id in stave_module_list:
+                        info = data[mod_id]
+                        fingerprint = tuple(str(info[k]) for k in sorted(info.keys()) if k not in excluded_keys)
+                        if fingerprint not in back_to_back_map:
+                            back_to_back_map[fingerprint] = {"pos": None, "neg": None}
+                        
+                        s = str(info["Side"])
+                        if s == "1": 
+                            back_to_back_map[fingerprint]["pos"] = mod_id
+                        elif s in ["0", "-1"]: 
+                            back_to_back_map[fingerprint]["neg"] = mod_id
+
+                    # Filter only complete pairs
+                    valid_pairs = [p for p in back_to_back_map.values() if p["pos"] and p["neg"]]
+                    if valid_pairs:
+                        selected_pair = random.choice(valid_pairs)
+                        IDs.append(selected_pair["pos"])
+                        IDs.append(selected_pair["neg"])
+
+    # ENDCAP SECTION
+    for ec_layer in range(6):
+        for pick_petal in range(32):
+            for pick_side in range(2): 
+                petal_module_list = []
+                target_bec = "-2" if pick_side == 0 else "2"
+                ec_side_filter = str(random.randint(0, 1))
+
+                for ID, info in data.items():
+                    info_bec = str(info.get("BEC", ""))
+                    info_layer = str(info.get("LayerDisk", ""))
+                    info_phi = str(info.get("PhiModule", ""))
+                    info_side = str(info.get("Side", ""))
+                    eta_mod = int(info.get("EtaModule", 0))
+
+                    if info_bec != target_bec or info_layer != str(ec_layer):
+                        continue
+
+                    inner_petal = eta_mod > 9
+                    outer_petal = 0 <= eta_mod <= 9
+
+                    if inner_petal and info_phi not in [str(2*pick_petal), str(2*pick_petal + 1)]:
+                        continue
+                    if outer_petal and info_phi != str(pick_petal):
+                        continue
+
+                    if mode == "one" and info_side != ec_side_filter:
+                        continue
+                    
+                    if asdec:
+                        info["Decimal_ID"] = str(int(ID, 16))
+
+                    petal_module_list.append(ID)
+
+                if not petal_module_list: 
+                    continue
+
+                if mode == "one":
+                    IDs.append(random.choice(petal_module_list))
+                elif mode == "two":
+                    IDs.append(random.choice(petal_module_list))
+                    IDs.append(random.choice(petal_module_list))
+                elif mode == "back_to_back":
+                    back_to_back_map = {}
+                    for mod_id in petal_module_list:
+                        info = data[mod_id]
+                        fingerprint = tuple(str(info[k]) for k in sorted(info.keys()) if k not in excluded_keys)
+                        if fingerprint not in back_to_back_map:
+                            back_to_back_map[fingerprint] = {"pos": None, "neg": None}
+                        
+                        s = str(info["Side"])
+                        if s == "1":
+                            back_to_back_map[fingerprint]["pos"] = mod_id
+                        elif s in ["0", "-1"]:
+                            back_to_back_map[fingerprint]["neg"] = mod_id
+                    
+                    valid_pairs = [p for p in back_to_back_map.values() if p["pos"] and p["neg"]]
+                    if valid_pairs:
+                        selected_pair = random.choice(valid_pairs)
+                        IDs.append(selected_pair["pos"])
+                        IDs.append(selected_pair["neg"])
+
+    # OUTPUT
+    if output_file and IDs:
+        with open(output_file, "w") as f:
+            json.dump({mid: data[mid] for mid in IDs}, f, indent=4)
+        print(f"Success: Selected {len(IDs)} modules in mode '{mode}'. Saved to {output_file}")
+
+    return IDs
+
+
 if __name__ == "__main__": 
 
     current_dir = os.path.dirname(os.path.abspath(__file__)) # For the examples to work.
@@ -260,7 +638,15 @@ if __name__ == "__main__":
     Generate 1 file with pixel modules from the layer 0 in the barrel (i.e the InnerMostLayer).
     '''
 
-    data = find(bec = 0, layer_disk = 0, phi = None, eta = None, side = None, asdec = False, input_data = "PixelGeometry.json", output_file = "IBL_modules.json")
+    #data = find(bec = 0, layer_disk = 0, phi = None, eta = None, side = None, asdec = False, input_data = "StripGeometry.json", output_file = "IBL_modules.json")
+    #pick_one_random_module_per_stave_and_petal(infile = "StripGeometry.json")
+    #pick_one_per_stave_and_opposite_side(infile="StripGeometry.json")
+
+    select_random_modules_from_each_staves_and_petals(
+        input_data= "StripGeometry.json",
+        mode = "back_to_back",                # "one", "two", "back_to_back" 
+        output_file="updated_two_modules_opposite_sides.json",
+        asdec = True)
 
 
     '''
@@ -283,3 +669,4 @@ if __name__ == "__main__":
     '''
 
     # data = generate_corr(fractions = [0.01, 0.05, 0.1, 0.15], input_data = "PixelGeometry.json", prefix = "PixelGeometry", output_dir = current_dir, seed = 1234)
+
