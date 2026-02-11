@@ -63,127 +63,6 @@ def find(bec = None, layer_disk = None, phi = None, eta = None, side = None, asd
 
     return IDs
 
-def pick_one_random_module_per_stave_and_petal(n=2, infile = "StripGeometry.json", outfile = "two_random_modules_per_stave_and_petal.json"):
-
-    data = load_json(infile)
-
-    barrel_modules = defaultdict(list)
-    endcap_modules = defaultdict(list)
-
-    # ---- Group modules into barrel and endcaps ----
-    for ID, info in data.items():
-
-        info["Decimal_ID"] = str(int(ID, 16))
-
-        # Barrel
-        if int(info["BEC"]) == 0:
-            barrel_modules[(int(info["LayerDisk"]), int(info["PhiModule"]))].append((ID, info))
-
-        # Endcap
-        if abs(int(info["BEC"])) == 2:
-            endcap_modules[(int(info["BEC"]), int(info["LayerDisk"]), int(info["PhiModule"]))].append((ID, info))
-
-    selected = {}
-
-    # ---- Barrel selection ----
-    for key, group in barrel_modules.items():
-        # pick 1 random module
-        ID1, info1 = random.choice(group)
-        info1["Decimal_ID"] = str(int(ID1, 16))
-        selected[ID1] = info1
-
-        
-        if n>1:
-            ID2, info2 = random.choice(group)
-            info2["Decimal_ID"] = str(int(ID2, 16))
-            selected[ID2] = info2
-
-
-        #side1 = int(info1["Side"])
-        #opp_side = 1 - side1
-
-        ## find matching module on opposite side
-        #opp_candidates = [(ID, i) for ID,i in group if int(i["Side"]) == opp_side]
-
-        #if opp_candidates:  # only if exists opposite side
-        #    ID2, info2 = random.choice(opp_candidates)
-        #    selected[ID1] = info1
-        #    selected[ID2] = info2
-
-    # ---- Endcap selection ----
-    for key, group in endcap_modules.items():
-        ID1, info1 = random.choice(group)
-        info1["Decimal_ID"] = str(int(ID1, 16))
-        selected[ID1] = info1
-
-        if n>1:
-            ID2, info2 = random.choice(group)
-            info2["Decimal_ID"] = str(int(ID2, 16))
-            selected[ID2] = info2
-
-
-        #side1 = int(info1["Side"])
-        #opp_side = 1 - side1
-
-        #opp_candidates = [(ID, i) for ID,i in group if int(i["Side"]) == opp_side]
-
-        #if opp_candidates:
-        #    ID2, info2 = random.choice(opp_candidates)
-        #    selected[ID1] = info1
-        #    selected[ID2] = info2
-
-    # ---- Write JSON ----
-    with open(outfile, "w") as f:
-        json.dump(selected, f, indent=4)
-
-    return selected
-    
-def pick_one_per_stave_and_opposite_side(infile="StripGeometry.json", outfile="two_modules_opposite_sides.json"):
-    
-    # 1. Load Data
-    with open(infile, 'r') as f:
-        data = json.load(f)
-
-    # 2. Group Data
-    # Structure: groups[(BEC, Layer, Phi)][Eta] = { Side: (ID, Info) }
-    groups = defaultdict(lambda: defaultdict(dict))
-
-    for ID, info in data.items():
-        info["Decimal_ID"] = str(int(ID, 16))
-
-        bec = int(info["BEC"])
-        # Filter for Barrel (0) and Endcaps (+-2)
-        if bec == 0 or abs(bec) == 2:
-            key = (bec, int(info["LayerDisk"]), int(info["PhiModule"]))
-            eta = int(info["EtaModule"])
-            side = int(info["Side"])
-            groups[key][eta][side] = (ID, info)
-
-    selected = {}
-
-    # 3. Select Random Stereo Pair per Group
-    for key, eta_map in groups.items():
-        # Find Eta indices that have both Side 0 and Side 1
-        valid_etas = [eta for eta, sides in eta_map.items() if 0 in sides and 1 in sides]
-        
-        if valid_etas:
-            # Pick one random Eta location
-            picked_eta = random.choice(valid_etas)
-            
-            # Add both sides to selection
-            id_0, info_0 = eta_map[picked_eta][0]
-            id_1, info_1 = eta_map[picked_eta][1]
-            
-            selected[id_0] = info_0
-            selected[id_1] = info_1
-
-    # 4. Write Output
-    with open(outfile, "w") as f:
-        json.dump(selected, f, indent=4)
-
-    return selected
-    
-
 def merge(file_1 = "Geometry_1.json", file_2 = "Geometry_2.json", output_file = "Geometry_merge.json"):
     
     '''
@@ -445,20 +324,14 @@ def select_random_staves_and_petals(input_data=None, output_file=None, asdec = N
 
         pick_petal = random.randint(0,31)
 
-        #print(f"LayerDisk = {ec_layer}, PhiModule = {ec_phi}, and Side = {ec_side}")
         for ID, info in data.items():
             inner_petal_layer = False
             if((int(info["EtaModule"]) > 9)):
                 inner_petal_layer = True
-                #print(inner_petal_layer)
 
             outer_petal_layer = False
             if((int(info["EtaModule"]) < 10) and (int(info["EtaModule"]) > -1)):
                 outer_petal_layer = True
-                #print(int(info["EtaModule"]))
-            
-            #if info["BEC"] != str(eta_side) or info["LayerDisk"] != str(ec_layer) or info["PhiModule"] != str(pick_petal) or info["Side"] != str(ec_side):
-            #    continue
             
             if info["BEC"] != str(eta_side) or info["LayerDisk"] != str(ec_layer) or ((inner_petal_layer and info["PhiModule"] not in [str(2 * pick_petal), str(2 * pick_petal + 1)]) or (outer_petal_layer and info["PhiModule"] != str(pick_petal))) or info["Side"] != str(ec_side):
                 continue
