@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 from AthenaConfiguration.ComponentAccumulator import ComponentAccumulator
 from AthenaConfiguration.ComponentFactory import CompFactory
@@ -110,39 +110,56 @@ def trigTauJetLVNNEvaluatorCfg(flags, tau_id='', use_taujet_rnnscore=True):
 
     return acc
 
-def trigTauJetONNXEvaluatorCfg(flags, tau_id=''):
+def trigTauJetONNXEvaluatorCfg(flags, tau_id: str, tau_container: str = '', hits_decoration_container: str = ''):
     '''TauJet identification inference based on ONNX models, for GNNs, transformers, etc...'''
     acc = ComponentAccumulator()
 
     try: id_flags = getattr(flags.Trigger.Offline.Tau, tau_id)
     except NameError: raise ValueError(f'Invalid ONNX TauID configuration: {tau_id}')
 
+    if isinstance(id_flags.ONNXConfig, str):
+        network_config = {'NetworkFileInclusive': id_flags.ONNXConfig}
+    elif isinstance(id_flags.ONNXConfig, (list, tuple)) and len(id_flags.ONNXConfig) == 3:
+        network_config = {
+            'NetworkFile0P': id_flags.ONNXConfig[0],
+            'NetworkFile1P': id_flags.ONNXConfig[1],
+            'NetworkFile3P': id_flags.ONNXConfig[2],
+        }
+    else:
+        raise ValueError(f'Invalid {tau_id} ONNX network config file')
+
+    name = f'TrigTau_TauJetONNXEvaluator_{tau_id}'
+    if tau_container: name += f'_{tau_container}'
+    if hits_decoration_container: name += f'_{hits_decoration_container}'
+
     acc.setPrivateTools(CompFactory.TauGNNEvaluator(
-        name                = f'TrigTau_TauJetONNXEvaluator_{tau_id}',
+        name                = name,
         useTRT              = flags.Detector.EnableTRT,
 
         # Network config:
-        NetworkFile0P       = id_flags.ONNXConfig[0],
-        NetworkFile1P       = id_flags.ONNXConfig[1],
-        NetworkFile3P       = id_flags.ONNXConfig[2],
+        **network_config,
         InputLayerScalar    = 'tau_vars',
         InputLayerTracks    = 'track_vars',
         InputLayerClusters  = 'cluster_vars',
-        NodeNameTau         = 'pTau',
-        NodeNameJet         = 'pJet',
+        InputLayerHits      = 'hit_vars',
+        NodeNameTau         = id_flags.NodeNameTau if hasattr(id_flags, 'NodeNameTau') else 'pTau',
+        NodeNameJet         = id_flags.NodeNameJet if hasattr(id_flags, 'NodeNameJet') else 'pJet',
 
         # Inputs:
-        MaxTracks           = id_flags.MaxTracks,
-        MaxClusters         = id_flags.MaxClusters,
+        MaxTracks           = id_flags.MaxTracks if hasattr(id_flags, 'MaxTracks') else 0,
+        MaxClusters         = id_flags.MaxClusters if hasattr(id_flags, 'MaxClusters') else 0,
         MaxClusterDR        = 1.0,
+        MaxHits             = id_flags.MaxHits if hasattr(id_flags, 'MaxHits') else 0,
+        TauContainerName    = tau_container,
+        HitsHandleKey       = hits_decoration_container,
         VertexCorrection    = False,
         TrackClassification = False,
 
         # Decorated TauJet variable names:
         OutputVarname       = f'{tau_id}_Score',
         OutputDiscriminant  = id_flags.OutputDiscriminant,
-        OutputPTau          = f'{tau_id}_ProbTau',
-        OutputPJet          = f'{tau_id}_ProbJet',
+        OutputPTau          = id_flags.OutputPTau if hasattr(id_flags, 'OutputPTau') else f'{tau_id}_ProbTau',
+        OutputPJet          = id_flags.OutputPJet if hasattr(id_flags, 'OutputPJet') else f'{tau_id}_ProbJet',
 
         # Tau prongness selection
         MinProngTrackPt     = id_flags.MinProngTrackPt if hasattr(id_flags, 'MinProngTrackPt') else 0,
@@ -197,16 +214,30 @@ def trigTauWPDecoratorCfg(flags, tau_id: str, precision_seq_name: str, tauContai
     try: id_flags = getattr(flags.Trigger.Offline.Tau, tau_id)
     except NameError: raise ValueError(f'Invalid TauID configuration: {tau_id}')
 
+    if isinstance(id_flags.ScoreFlatteningConfig, str):
+        cfg = {
+            'flatteningFile0Prong': id_flags.ScoreFlatteningConfig,
+            'flatteningFile1Prong': id_flags.ScoreFlatteningConfig,
+            'flatteningFile3Prong': id_flags.ScoreFlatteningConfig,
+        }
+    elif isinstance(id_flags.ScoreFlatteningConfig, (list, tuple)) and len(id_flags.ScoreFlatteningConfig) == 3:
+        cfg = {
+            'flatteningFile0Prong': id_flags.ScoreFlatteningConfig[0],
+            'flatteningFile1Prong': id_flags.ScoreFlatteningConfig[1],
+            'flatteningFile3Prong': id_flags.ScoreFlatteningConfig[2],
+        }
+    else:
+        raise ValueError(f'Invalid {tau_id} WP decorator flattening config')
+
+
     acc.setPrivateTools(CompFactory.TauWPDecorator(
-        name=f'TrigTau_TauWPDecoratorRNN_{precision_seq_name}_{tau_id}',
-        flatteningFile0Prong=id_flags.ScoreFlatteningConfig[0],
-        flatteningFile1Prong=id_flags.ScoreFlatteningConfig[1],
-        flatteningFile3Prong=id_flags.ScoreFlatteningConfig[2],
+        name=f'TrigTau_TauWPDecorator_{precision_seq_name}_{tau_id}',
+        **cfg,
         TauContainerName=tauContainerName,
-        DecorWPNames=[f'{tau_id}_{wp}' for wp in id_flags.WPNames],
-        DecorWPCutEffs0P=id_flags.TargetEff[0],
-        DecorWPCutEffs1P=id_flags.TargetEff[1],
-        DecorWPCutEffs3P=id_flags.TargetEff[2],
+        DecorWPNames=[f'{tau_id}_{wp}' for wp in id_flags.TargetWPs],
+        DecorWPCutEffs0P=[eff[0] for eff in id_flags.TargetWPs.values()],
+        DecorWPCutEffs1P=[eff[1] for eff in id_flags.TargetWPs.values()],
+        DecorWPCutEffs3P=[eff[2] for eff in id_flags.TargetWPs.values()],
         ScoreName=f'{tau_id}_Score',
         NewScoreName=f'{tau_id}_ScoreSigTrans',
         DefineWPs=True,

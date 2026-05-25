@@ -1,3 +1,7 @@
+/*
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
+*/
+
 #include "PFLCNeutralFlowElementCreatorAlgorithm.h"
 #include "xAODCore/ShallowCopy.h"
 #include "xAODCaloEvent/CaloClusterContainer.h"
@@ -17,16 +21,16 @@ StatusCode PFLCNeutralFlowElementCreatorAlgorithm::execute(const EventContext& c
   /* Create Neutral PFOs from all eflowCaloObjects */
   SG::ReadHandle<xAOD::FlowElementContainer> neutralFEContainerReadHandle(m_neutralFEContainerReadHandleKey,ctx);
 
-  std::pair< xAOD::FlowElementContainer*, xAOD::ShallowAuxContainer* > shallowCopyPair = xAOD::shallowCopyContainer(*neutralFEContainerReadHandle);
-  std::unique_ptr<xAOD::FlowElementContainer> neutralFELCContainer{shallowCopyPair.first};
-  std::unique_ptr<xAOD::ShallowAuxContainer> neutralFELCContainerAux{shallowCopyPair.second};
+  xAOD::ShallowCopyResult_t<xAOD::FlowElementContainer> shallowCopyPair =
+    xAOD::shallowCopy(*neutralFEContainerReadHandle, ctx);
+
   SG::WriteHandle<xAOD::FlowElementContainer> neutralFELCContainerWriteHandle(m_neutralFELCContainerWriteHandleKey,ctx);
-  ATH_CHECK( neutralFELCContainerWriteHandle.record(std::move(neutralFELCContainer),std::move(neutralFELCContainerAux)));
+  ATH_CHECK( neutralFELCContainerWriteHandle.record(std::move(shallowCopyPair.first),std::move(shallowCopyPair.second)));
 
   for( unsigned int counter = 0; counter < (*neutralFEContainerReadHandle).size(); counter++){
     const xAOD::FlowElement* thisFE = (*neutralFEContainerReadHandle)[counter];
 
-    const static SG::AuxElement::Accessor<ElementLink<xAOD::CaloClusterContainer> > accShowerSubtractedClusterLink("FEShowerSubtractedClusterLink");
+    const static SG::Accessor<ElementLink<xAOD::CaloClusterContainer> > accShowerSubtractedClusterLink("FEShowerSubtractedClusterLink");
     const ElementLink<xAOD::CaloClusterContainer>& clusElementLink = accShowerSubtractedClusterLink(*thisFE);
 
     xAOD::FlowElement* theCopiedFE = (*neutralFELCContainerWriteHandle)[counter];

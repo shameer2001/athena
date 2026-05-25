@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 //====================================================================
@@ -14,7 +14,6 @@
 #include "StorageSvc/DbDatabase.h"
 #include "StorageSvc/DbOption.h"
 #include "StorageSvc/DbTypeInfo.h"
-#include "StorageSvc/Transaction.h"
 
 // Local implementation files
 #include "RNTupleContainer.h"
@@ -57,7 +56,6 @@ const std::string RNTupleContainer::FieldDesc::typeName() {
 /// Standard constructor
 RNTupleContainer::RNTupleContainer(const std::string& name) :
    DbContainerImp(name),
-   m_type(nullptr),
    m_dbH(POOL_StorageType), m_rootDb(nullptr),
    m_ioBytes(0), m_isDirty(false),
    m_index(0), m_indexSize(0), m_indexBump(0), m_indexMulti( getpid() )
@@ -176,7 +174,6 @@ StatusCode RNTupleContainer::open( DbDatabase& dbH, const std::string& nam,
    ATH_MSG_DEBUG("Opened container " << m_name << " of type "
        << ROOTRNTUPLE_StorageType.storageName());
    m_dbH = dbH;
-   m_type = info;
    return StatusCode::SUCCESS;
 }
 
@@ -299,7 +296,8 @@ StatusCode RNTupleContainer::writeObject( ActionList::value_type& action )
       m_ntupleWriter->addFieldValue( dsc.fieldname, ptr );
       // fill the index field
       m_index = action.link.second;
-      m_ntupleWriter->addFieldValue( "index_ref", &m_index );
+      const static std::string idxRefStr{"index_ref"};
+      m_ntupleWriter->addFieldValue( idxRefStr, &m_index );
       ATH_MSG_VERBOSE("Setting index for " << dsc.fieldname << " to " << std::hex << m_index << std::dec);
       m_indexSize++;
    }
@@ -369,25 +367,25 @@ StatusCode RNTupleContainer::getOption(DbOption& opt) {
         desc.auxdyn_reader->resetBytesRead();
       }
     }
-    return opt._setValue((int)m_ioBytes);
+    return opt.setValue((int)m_ioBytes);
   } else if (::toupper(n[0]) == 'T' and opt.name().length() > 9) {
     switch (::toupper(n[8])) {
       case 'E':
         if (!strcasecmp(n + 5, "ENTRIES"))
-          return opt._setValue(int(m_ntupleReader->GetNEntries()));
+          return opt.setValue(int(m_ntupleReader->GetNEntries()));
         break;
       case 'T':
         if (!strcasecmp(n + 5, "TOTAL_BYTES")) {
           // metrics must be enabled
           // MN: need to learn how to use Metrics
           // const Detail::RNTupleMetrics& metr = m_ntupleReader->GetMetrics();
-          return opt._setValue((double)0);
+          return opt.setValue((double)0);
         }
         break;
       case 'Z':
         if (!strcasecmp(n + 5, "ZIP_BYTES")) {
           // MN TODO
-          return opt._setValue(double(0));
+          return opt.setValue(double(0));
         }
         break;
     }
@@ -404,7 +402,7 @@ StatusCode RNTupleContainer::setOption(const DbOption& opt) {
         if (!strcasecmp(n + 8, "SOME_RNTUPLE_OPTION")) {
           // so far no real options to set
           int val = 1;
-          StatusCode sc = opt._getValue(val);
+          StatusCode sc = opt.getValue(val);
           if( sc.isSuccess() ) {
             ATH_MSG_VERBOSE("Setting SOME_RNTUPLE_OPTION to " << val);
           }

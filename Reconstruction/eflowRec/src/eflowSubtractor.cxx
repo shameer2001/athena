@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2024 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 /*
@@ -9,15 +9,15 @@
  *      Author: zhangrui
  */
 
-#include "eflowRec/eflowSubtractor.h"
-#include "eflowRec/eflowCaloObject.h"
-#include "eflowRec/eflowCellSubtractionFacilitator.h"
-#include "eflowRec/eflowEEtaBinnedParameters.h"
-#include "eflowRec/eflowLayerIntegrator.h"
-#include "eflowRec/eflowRecCluster.h"
-#include "eflowRec/eflowRecTrack.h"
-#include "eflowRec/eflowRingSubtractionManager.h"
-#include "eflowRec/eflowTrackClusterLink.h"
+#include "eflowSubtractor.h"
+#include "eflowCaloObject.h"
+#include "eflowCellSubtractionFacilitator.h"
+#include "eflowEEtaBinnedParameters.h"
+#include "eflowLayerIntegrator.h"
+#include "eflowRecCluster.h"
+#include "eflowRecTrack.h"
+#include "eflowRingSubtractionManager.h"
+#include "eflowTrackClusterLink.h"
 #include "xAODCaloEvent/CaloCluster.h"
 #include "xAODCaloEvent/CaloClusterKineHelper.h"
 
@@ -26,7 +26,7 @@ namespace eflowSubtract {
 void
 Subtractor::subtractTracksFromClusters(
   eflowRecTrack* efRecTrack,
-  std::vector<std::pair<xAOD::CaloCluster*, bool>>& clusterSubtractionList, const bool& addCPData) const
+  std::vector<std::pair<xAOD::CaloCluster*, bool>>& clusterSubtractionList, bool addCPData) const
 {
 
   /* Make ordered cell list */
@@ -56,7 +56,7 @@ Subtractor::makeOrderedCellList(
   orderedCells.setNewExtrapolatedTrack(trackCalo);
 
   unsigned int countMatchedClusters = 0;
-  for (auto thisPair : clusters) {
+  for (const auto& thisPair : clusters) {
 
     xAOD::CaloCluster* thisCluster = thisPair.first;
 

@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #ifndef MUONSELECTORTOOLS_MUONSELECTIONTOOL_H
@@ -18,7 +18,13 @@
 #include "TSystem.h"  // Replace with PathResolver
 #include "xAODEventInfo/EventInfo.h"
 #include "AthOnnxInterfaces/IAthInferenceTool.h"
-
+#include "MVAUtils/BDT.h"
+#include <string>
+#include <vector>
+#include <memory>
+#include <mutex>
+#include <cstdint>
+#include <stdexcept>
 
 namespace CP {
 
@@ -164,6 +170,7 @@ namespace CP {
 
     private:
         bool passedLowPtEfficiencyMVACut(const xAOD::Muon&) const;
+        bool passedLowPtEfficiencyMVACutRun3(const xAOD::Muon&) const;
 
         /// Returns true if the muon passed the tight working point cuts
         bool passTight(const xAOD::Muon& mu, float rho, float oneOverPSig) const;
@@ -173,7 +180,7 @@ namespace CP {
         bool passedBMVmimicCut(const xAOD::Muon&) const;
 
         /// Store selection information.
-        asg::AcceptInfo m_acceptInfo;
+        asg::AcceptInfo m_acceptInfo{"MuonSelection"};
 
         Gaudi::Property<double> m_maxEta{this, "MaxEta", 2.7, "Maximum eta range to select the muons"};
         Gaudi::Property<int>  m_quality{this, "MuQuality", 1,"Quality to select. Values correspond to 0=Tight, 1=Medium, 2=Loose, 3=VeryLoose (only for debug, not supported), 4=HighPt, 5=LowPtEfficiency"};
@@ -199,7 +206,6 @@ namespace CP {
         Gaudi::Property<bool> m_useSegmentTaggedLowPt{this, "UseSegmentTaggedLowPt", false, "Use MVA low-pt WP. In development phase"};
         Gaudi::Property<bool> m_geoOnTheFly{this, "AllowSettingGeometryOnTheFly", false,"avoids crash if run2/run3 geo is wrongly set"};
         Gaudi::Property<bool> m_doBadMuonVetoMimic{this, "DoBadMuonVetoMimic", false}; // switch to cut away the tail of very large smearing in MC to mimic the effect of the bad muon veto for 2-station muons in the high-pT selection
-        Gaudi::Property<bool> m_allowComm{this, "AcceptCommChain", true, "Accepts muons from the EMEO chain if set to true"};
         Gaudi::Property<bool> m_useBEEBISInHighPtRun3{this, "UseBEEBISInHighPtRun3", true, "Include BEE and BIS7/8 in high-pT WP in Run3"};        
 
         Gaudi::Property<int> m_expertMode_RunNumber{this, "expertMode_RunNumber", 0, "Expert only option. Overwrites RunNumber"};
@@ -265,6 +271,14 @@ namespace CP {
         std::unique_ptr<TMVA::Reader> m_reader_MUTAGIMO_etaBin1{nullptr};
         std::unique_ptr<TMVA::Reader> m_reader_MUTAGIMO_etaBin2{nullptr};
         std::unique_ptr<TMVA::Reader> m_reader_MUTAGIMO_etaBin3{nullptr};
+
+        // MVAUtils for Run-3 low-pT working point
+        std::unique_ptr<MVAUtils::BDT> m_MuidCO{nullptr};
+        std::vector<double> m_lowPtMuidCO_means;
+        std::vector<double> m_lowPtMuidCO_scaler;
+        std::unique_ptr<MVAUtils::BDT> m_MuGirl{nullptr};
+        std::vector<double> m_lowPtMuGirl_means;
+        std::vector<double> m_lowPtMuGirl_scaler;
 
         // variables for the TMVA readers
         mutable std::mutex m_low_pt_mva_mutex;

@@ -1,8 +1,9 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #include "AtlasHepMC/GenEvent.h"
+#include "TruthUtils/HepMCHelpers.h"
 #include "GaudiKernel/MsgStream.h"
 #include "AthenaBaseComps/AthMsgStreamMacros.h"
 #include "AthenaKernel/RNGWrapper.h"
@@ -244,7 +245,7 @@ StatusCode Sherpa_i::fillEvt(HepMC::GenEvent* event) {
 #ifdef HEPMC3
   event->set_units(HepMC3::Units::MEV, HepMC3::Units::MM);
 #else
-  GeVToMeV(event); //unit check
+  MC::GeVToMeV(event); //Only scales momenta and masses
 #endif
 
 
@@ -391,6 +392,8 @@ const std::string Atlas_RNG::GenerateUID() const {
                           'o', 'p', 'q', 'r', 's', 't', 'u',
                           'v', 'w', 'x', 'y', 'z' };
   for (size_t i = 0; i < 6; ++i) {
+    //insecure random number generator, but not being used for crypto
+    //coverity[dont_call]
     result += alphabet[rand() % nMax];
   }
   return result;

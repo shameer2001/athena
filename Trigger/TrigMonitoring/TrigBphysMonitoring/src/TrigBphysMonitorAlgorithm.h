@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #ifndef TRIGBPHYSMONITORING_TRIGBPHYSMONITORALGORITHM_H
@@ -35,6 +35,7 @@ private:
   Gaudi::Property<std::vector<std::string>> m_ChainNames_MuMu{this, "ChainNames_MuMu", {}};
   Gaudi::Property<std::vector<std::string>> m_ChainNames_MuMuX{this, "ChainNames_MuMuX", {}};
   Gaudi::Property<std::vector<std::string>> m_ChainNames_ElEl{this, "ChainNames_ElEl", {}};
+  Gaudi::Property<std::vector<std::string>> m_ChainNames_Bhh{this, "ChainNames_Bhh", {}};
   
   Gaudi::Property<bool> m_requireExplicitESDecision{this, "requireExplicitESDecision", false};
   
@@ -57,6 +58,7 @@ private:
   StatusCode fillDimuonChainHists(const EventContext& ctx, const std::string& chainName) const;
   StatusCode fillBmumuxChainHists(const EventContext& ctx, const std::string& chainName) const;
   StatusCode fillDielectronChainHists(const EventContext& ctx, const std::string& chainName) const;
+  StatusCode fillBhhChainHists(const EventContext& ctx, const std::string& chainName) const;
   StatusCode fillChainGenericHists(const EventContext& /*ctx*/, const ToolHandle<GenericMonitoringTool>& currentMonGroup, const std::string& chainName) const;
   StatusCode fillBphysObjectHists(const ToolHandle<GenericMonitoringTool>& currentMonGroup, const ElementLink<xAOD::TrigBphysContainer>& bphysLink, const std::string& objStr) const;
   StatusCode fillTrigLeptonHists(const ToolHandle<GenericMonitoringTool>& currentMonGroup, const ElementLink<xAOD::TrigBphysContainer>& bphysLink, const std::string& name_prefix) const;
@@ -78,7 +80,7 @@ private:
   bool isChainPassed(const std::string& chain) const;
   
   StatusCode buildDimuons(const EventContext& ctx, std::vector<std::unique_ptr<xAOD::Vertex>>& vxContainer) const;
-  std::unique_ptr<xAOD::Vertex> dimuonFit(const xAOD::TrackParticle* mu1, const xAOD::TrackParticle* mu2) const;
+  std::unique_ptr<xAOD::Vertex> dimuonFit(const EventContext& ctx, const xAOD::TrackParticle* mu1, const xAOD::TrackParticle* mu2) const;
   double dimuonMass(const xAOD::TrackParticle* mu1, const xAOD::TrackParticle* mu2) const;
   std::vector<const xAOD::Vertex*> GetGoodPVs(const xAOD::VertexContainer* pvContainer) const;
   const xAOD::Vertex* getPvForDimuon_lowestA0(const xAOD::Vertex* vtx, const std::vector<const xAOD::Vertex*>& PVs) const;

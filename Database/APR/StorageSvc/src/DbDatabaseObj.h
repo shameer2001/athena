@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 //====================================================================
@@ -21,7 +21,7 @@
 #include "StorageSvc/DbDomain.h"
 #include "StorageSvc/DbDatabase.h"
 #include "StorageSvc/DbContainer.h"
-#include "POOLCore/DbPrint.h"
+#include "StorageSvc/DbPrint.h"
 
 // STL include files
 #include <map>
@@ -55,7 +55,7 @@ namespace pool    {
     /// Collection of retired database containers
     typedef std::vector< DbContainerObj >            Containers;
     /// Parameter map definition
-    typedef std::map<std::string, std::string>       ParamMap;
+    typedef std::map<std::string, std::string, std::less<>>       ParamMap;
     /// Definition of map with link elements
     typedef std::map< Guid , Token* >                LinkMap;
     /// Definition of array with link elements
@@ -115,7 +115,7 @@ namespace pool    {
     /// Access to the logon string
     const std::string& logon() const  {  return m_logon;        }
     /// Access the size of the database: May be undefined for some technologies
-    long long int size();
+    long long int size() const;
     /// Access to technology dependent implementation
     IDbDatabase* info()               {  return m_info;         }
     const IDbDatabase* info() const   {  return m_info;         }
@@ -138,18 +138,16 @@ namespace pool    {
 
     /// read an object referenced by the token
     StatusCode read(const Token& token, ShapeH shape, void** object);
-    /// Expand OID into a full Token, based on the Links table.
-    StatusCode getLink(const Token::OID_t& oid, Token* pTok);
     /// Retrieve container name from link container (using token oid, rather than contID)
-    std::string cntName(Token& token);
+    std::string cntName(Token& token) const;
     /// Add association link to link container
     StatusCode makeLink(Token* pToken, Token::OID_t& refLink);
     /// Retrieve persistent type information by class handle
-    const DbTypeInfo* objectShape(const TypeH& classH);
+    const DbTypeInfo* objectShape(const TypeH& classH) const;
     /// Retrieve persistent type information by shape identifier
-    const DbTypeInfo* objectShape(const Guid& nam);
+    const DbTypeInfo* objectShape(const Guid& nam) const;
     /// Retrieve persistent type information by container
-    const DbTypeInfo* contShape(const std::string& nam);
+    const DbTypeInfo* contShape(const std::string& nam) const;
     /// Add persistent type to the Database
     StatusCode addShape (const DbTypeInfo* pType);
     /// Access local container token (if container exists)
@@ -157,16 +155,10 @@ namespace pool    {
     /// Allow access to all known containers
     StatusCode containers(std::vector<const Token*>& conts, bool intern);
     StatusCode containers(std::vector<IDbContainer*>& conts, bool intern);
-    /// Allow access to all known shapes used by the database
-    StatusCode shapes(std::vector<const DbTypeInfo*>& shaps);
-    /// Retrieve the number of user parameters
-    int nParam();
     /// Add a persistent parameter to the file
     StatusCode addParam(const std::string& nam, const std::string& val);
     /// Retrieve existing parameter by name
-    StatusCode param(const std::string& nam, std::string& val);
-    /// Retrieve all parameters
-    StatusCode params(std::vector< std::pair<std::string, std::string> >& vals);
+    StatusCode param(const std::string& nam, std::string& val) const;
     /// Set options
     StatusCode setOption(const DbOption& refOpt);
     /// Access options

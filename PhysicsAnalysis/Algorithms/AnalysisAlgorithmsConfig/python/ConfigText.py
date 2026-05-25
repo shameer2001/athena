@@ -7,8 +7,8 @@ import json
 import os
 import sys
 import importlib
-import pathlib
 import warnings
+from pathlib import Path
 
 from AnalysisAlgorithmsConfig.ConfigSequence import ConfigSequence
 from AnalysisAlgorithmsConfig.ConfigFactory import ConfigFactory
@@ -293,15 +293,16 @@ class TextConfig(ConfigFactory):
                 configSeq += seq
 
             # propagate special extra options to subalgs
-            if extraOptions is None:
+            extraOptionsForAlg = extraOptions.copy() if extraOptions is not None else None
+            if extraOptionsForAlg is None:
                 extraOptionsList = ["skipOnData", "skipOnMC", "onlyForDSIDs"]
                 for i in algOpts:
                     if i['name'] in extraOptionsList and i['defaultValue'] != i['value']:
-                        if extraOptions is None:
-                            extraOptions = {}
-                        extraOptions[i['name']] = i['value']
+                        if extraOptionsForAlg is None:
+                            extraOptionsForAlg = {}
+                        extraOptionsForAlg[i['name']] = i['value']
             else:
-                algOpts = seq.setOptions(extraOptions.copy())
+                algOpts = seq.setOptions(extraOptionsForAlg.copy())
 
             # check to see if there are unused parameters
             algOpts = [i['name'] for i in algOpts]
@@ -321,7 +322,7 @@ class TextConfig(ConfigFactory):
             for alg in self._order.get(block.algName, []):
                 if alg in options:
                     subAlg = block.subAlgs[alg]
-                    self._configureAlg(subAlg, options[alg], configSeq, containerName, extraOptions)
+                    self._configureAlg(subAlg, options[alg], configSeq, containerName, extraOptionsForAlg)
         return configSeq
 
 
@@ -385,6 +386,18 @@ def combineConfigFiles(local, config_path, fragment_key="include"):
 
     Returns True if any merging happened below this node.
     """
+    if not isinstance(config_path, (list, Path, str)):
+        raise ValueError("Please specify the path or a list of paths where configuration is expected to reside")
+    if isinstance(config_path, list):
+        config_paths = [Path(path) for path in config_path]
+    else:
+        warnings.warn(
+            "Passing a single path to combineConfigFiles is deprecated, please pass a list of paths instead",
+            TextConfigWarning,
+            stacklevel=2,
+        )
+        config_paths = [Path(config_path)]
+
     combined = False
 
     # If this isn't an iterable there's nothing to combine
@@ -397,7 +410,7 @@ def combineConfigFiles(local, config_path, fragment_key="include"):
 
     # Recurse first so that nested nodes are resolved
     for sub in to_combine:
-        combined = combineConfigFiles(sub, config_path, fragment_key=fragment_key) or combined
+        combined = combineConfigFiles(sub, config_paths, fragment_key=fragment_key) or combined
 
     # if there are no fragments to include we're done
     if fragment_key not in local:
@@ -409,7 +422,7 @@ def combineConfigFiles(local, config_path, fragment_key="include"):
 
     # Normalize to a list of paths
     value = local[fragment_key]
-    if isinstance(value, (str, pathlib.Path)):
+    if isinstance(value, (str, Path)):
         warnings.warn(
             f"{fragment_key} should be followed with a list of files", 
             TextConfigWarning,
@@ -424,11 +437,11 @@ def combineConfigFiles(local, config_path, fragment_key="include"):
     # Build an accumulator of all fragments, earlier paths win on conflicts
     fragments_acc = {}
     for entry in paths:
-        fragment_path = _find_fragment(pathlib.Path(entry), config_path)
+        fragment_path = _find_fragment(Path(entry), config_paths)
         fragment = _load_fragment(fragment_path)
 
         # Allow recursion inside each fragment, using the fragment's directory as base
-        combineConfigFiles(fragment, fragment_path.parent, fragment_key=fragment_key)
+        combineConfigFiles(fragment, [fragment_path.parent, *config_paths], fragment_key=fragment_key)
 
         # Merge this fragment into the accumulator; earlier entries win
         _merge_dicts(fragments_acc, fragment)
@@ -442,7 +455,7 @@ def combineConfigFiles(local, config_path, fragment_key="include"):
     return True
 
 
-def _load_fragment(fragment_path: pathlib.Path):
+def _load_fragment(fragment_path: Path):
     """Load a YAML or JSON fragment
 
     This function is superfluous as of the yaml 1.2 spec (which
@@ -459,10 +472,10 @@ def _load_fragment(fragment_path: pathlib.Path):
         else:
             return yaml.safe_load(fragment_file)
 
-def _find_fragment(fragment_path, config_path):
+def _find_fragment(fragment_path: Path, config_paths: list[Path]):
     paths_to_check = [
         fragment_path,
-        config_path / fragment_path,
+        *[path / fragment_path for path in config_paths],
         *[x / fragment_path for x in os.environ["DATAPATH"].split(":")]
     ]
     for path in paths_to_check:

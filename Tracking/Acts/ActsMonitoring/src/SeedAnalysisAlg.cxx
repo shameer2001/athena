@@ -241,7 +241,7 @@ namespace ActsTrk {
           const InDetDD::SiDetectorElement* element = detElements.getDetectorElement(
                 useTopSp ? sp->elementIdList().back() : sp->elementIdList().front());
           const Trk::Surface& atlas_surface = element->surface();
-          return this->m_ATLASConverterTool->trkSurfaceToActsSurface(atlas_surface);
+          return *m_ATLASConverterTool->trkSurfaceToActsSurface(atlas_surface);
       };
 
 
@@ -376,7 +376,6 @@ namespace ActsTrk {
     return std::make_pair(bestBarcode, prob);
   }
 
-  // Same computation as in ActsTrk::SiSpacePointsSeedMaker
   std::array<float, 7> SeedAnalysisAlg::estimateParameters(const ActsTrk::Seed& seed,
 							   float pTPerHelixRadius) const
   {

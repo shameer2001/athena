@@ -40,7 +40,6 @@
 #include "Acts/Utilities/Logger.hpp"
 #include "Acts/Definitions/Units.hpp"
 #include "Acts/Geometry/PassiveLayerBuilder.hpp"
-#include <ActsPlugins/Root/RootMaterialDecorator.hpp>
 #include <ActsPlugins/Json/JsonMaterialDecorator.hpp>
 #include <ActsPlugins/Json/MaterialMapJsonConverter.hpp>
 #include <Acts/Surfaces/PlanarBounds.hpp>
@@ -61,6 +60,7 @@
 #include "ActsInterop/Logger.h"
 #include "ActsInterop/LoggerUtils.h"
 
+#include "TrackingGeoAlignVisitor.h"
 #include <Acts/Utilities/AxisDefinitions.hpp>
 #include <limits>
 #include <random>
@@ -157,9 +157,10 @@ StatusCode ActsTrackingGeometrySvc::initialize() {
 
     ATH_MSG_INFO("Using Blueprint API for geometry construction");
     std::set<std::string> buildSubdet(m_buildSubdetectors.begin(),
-                                    m_buildSubdetectors.end());
+                                     m_buildSubdetectors.end());
 
     ATH_CHECK(m_blueprintNodeBuilders.retrieve());
+    ATH_CHECK(m_refineVisitors.retrieve());
 
     using enum Acts::AxisDirection;
   
@@ -190,41 +191,29 @@ StatusCode ActsTrackingGeometrySvc::initialize() {
     std::unique_ptr<Acts::TrackingGeometry> trackingGeometry = blueprint->construct(
       {}, getNominalContext().context(), *logger->clone(std::nullopt, Acts::Logging::DEBUG));
 
-    if (not m_materialMapRootInputFileBase.empty()) {
-      // The material decorator
-      ActsPlugins::RootMaterialDecorator::Config decoratorConfig;
-      decoratorConfig.fileName = m_materialMapRootInputFileBase;
-      auto materialDecorator = std::make_shared<ActsPlugins::RootMaterialDecorator>(decoratorConfig,
-                                                                                    ActsTrk::actsLevelVector(msg().level()));
-
-      // Apply material decoration to every surface
-      auto applyMaterial = [materialDecorator](const Acts::Surface* surface) -> void {
-        if (!surface) return;
-        materialDecorator->decorate(*const_cast<Acts::Surface*>(surface));
-      };
-
-      // Visit all surfaces (false = visit all, not only sensitive)
-      trackingGeometry->visitSurfaces(applyMaterial, false);
+    for (auto& refineVisitor : m_refineVisitors) {
+        trackingGeometry->apply(*refineVisitor);
+        ATH_CHECK(refineVisitor->finalize());
     }
-
-    m_trackingGeometry = std::shared_ptr<const Acts::TrackingGeometry>(std::move(trackingGeometry));
+    m_refineVisitors.clear();
+    
+    m_trackingGeometry = std::move(trackingGeometry);
 
     if (m_objDebugOutput) {
-    Acts::ObjVisualization3D vis;
-    m_trackingGeometry->visualize(vis, getNominalContext().context(), {.visible = false},
-                                {.visible = false}, {.visible = true});
-    vis.write("blueprint_sensitive.obj");
-    vis.clear();
+      Acts::ObjVisualization3D vis;
+      m_trackingGeometry->visualize(vis, getNominalContext().context(), {.visible = false},
+                                  {.visible = false}, {.visible = true});
+      vis.write("blueprint_sensitive.obj");
+      vis.clear();
 
-    m_trackingGeometry->visualize(vis, getNominalContext().context(), {.visible = true},
-                                {.visible = false}, {.visible = false});
-    vis.write("blueprint_volume.obj");
-    vis.clear();
+      m_trackingGeometry->visualize(vis, getNominalContext().context(), {.visible = true},
+                                  {.visible = false}, {.visible = false});
+      vis.write("blueprint_volume.obj");
+      vis.clear();
 
-    m_trackingGeometry->visualize(vis, getNominalContext().context(), {.visible = false},
-                                {.visible = true}, {.visible = false});
-    vis.write("blueprint_portals.obj");
-
+      m_trackingGeometry->visualize(vis, getNominalContext().context(), {.visible = false},
+                                  {.visible = true}, {.visible = false});
+      vis.write("blueprint_portals.obj");
     }
     if (m_printGeo) {
         Acts::detail::TrackingGeometryPrintVisitor printer{m_nominalContext.context()};
@@ -1141,16 +1130,10 @@ ActsTrackingGeometrySvc::makeSCTTRTAssembly(
 
 unsigned int ActsTrackingGeometrySvc::populateAlignmentStore(DetectorAlignStore &store) const {
     ATH_MSG_DEBUG("Populate the alignment store with all detector elements");
-    unsigned int nElements = 0;
-    m_trackingGeometry->visitSurfaces([&store, &nElements](const Acts::Surface *srf) {
-        const auto *detElem = dynamic_cast<const IDetectorElement *>(srf->surfacePlacement());
-        if (!detElem) {
-            return;
-        }
-        nElements += detElem->storeAlignedTransforms(store);
-    });
-    ATH_MSG_DEBUG("Populated with " << nElements << " elements");
-    return nElements;
+    TrackingGeoAlignVisitor visitor{store};
+    m_trackingGeometry->apply(visitor);
+    ATH_MSG_DEBUG("Populated with " << visitor.alignedObjects() << " elements");
+    return visitor.alignedObjects();
 }
 const GeometryContext &ActsTrackingGeometrySvc::getNominalContext() const { return m_nominalContext; }
 

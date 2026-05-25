@@ -7,7 +7,7 @@
 #include "LArCafJobs/SimpleShape.h"
 #include "LArSamplesMon/MonitorBase.h"
 #include "LArSamplesMon/ScaledErrorData.h"
-#include "LArSamplesMon/History.h"
+
 #include "LArCafJobs/CellInfo.h"
 #include "LArSamplesMon/ShapeFitter.h"
 #include "LArCafJobs/EventData.h"
@@ -142,18 +142,8 @@ TString Data::str(LArFebErrorSummary::LArFebErrorType error)
 TString Data::problems(bool sayNone) const
 {
   if (isDisconnected()) return "DISCONNECTED";
-
-/*   
-  TString problems = "";
-  for (CaloBadChannel::CALOPROBLEM pb = CaloBadChannel::DEAD; pb < CaloBadChannel::NPB; pb = CaloBadChannel::CALOPROBLEM(pb + 1))
-    if (problem(pb)) {
-      if (problems != "") problems += " ";
-      problems += str(pb);
-    }
-*/  
-
-  TString problems = "";
-  if (problems =="" && sayNone) problems = "None";
+  TString problems{};
+  if (sayNone) problems = "None";
   return problems;
 }
 
@@ -181,20 +171,20 @@ short Data::minSample() const
 }
 
 
-SimpleShape* Data::timeAlignedShape() const
+std::unique_ptr<SimpleShape> Data::timeAlignedShape() const
 {
-  return new SimpleShape(*this, 1, -ofcTime());
+  return std::make_unique<SimpleShape>(*this, 1, -ofcTime());
 }
 
 
-SimpleShape* Data::referenceShape() const
+std::unique_ptr<SimpleShape> Data::referenceShape() const
 {
   if (!m_history) return nullptr;
   return m_history->referenceShape(m_index);
 }
 
 
-const ScaledErrorData* Data::scaledErrorData() const
+std::unique_ptr<const ScaledErrorData> Data::scaledErrorData() const
 {
   if (!m_history) return nullptr;
   return m_history->scaledErrorData(m_index);
@@ -239,7 +229,7 @@ double Data::_chi2_k(const DataFuncArgs& args) const
 bool Data::calcRefit(double& chi2, double& k, double& dT) const
 {
   ShapeFitter fitter;
-  std::unique_ptr<SimpleShape> reference (referenceShape());
+  std::unique_ptr<SimpleShape> reference = referenceShape();
   if (!reference){
    return false;
   }
@@ -276,7 +266,7 @@ double Data::_refitChi2(const DataFuncArgs&) const
 bool Data::calcAdjust(double& k, double& dT) const
 {
   if (!m_history) return false;
-  std::unique_ptr<OFC> ofc (m_history->ofc(m_index));
+  std::unique_ptr<OFC> ofc = m_history->ofc(m_index);
   if (!ofc) return false;
   
   k = ofc->A(*this)/adcMax();
@@ -446,7 +436,7 @@ double Data::residual(short sample) const
 double Data::resCorrN(ShapeErrorType type) const
 {
   if (!m_history) return -999;
-  const ShapeErrorData* sed = m_history->shapeErrorData(gain(), type);
+  std::unique_ptr<const ShapeErrorData> sed = m_history->shapeErrorData(gain(), type);
   return (sed ? sed->n() : 0);
 }
 
@@ -464,7 +454,7 @@ double Data::xi(short sample, ShapeErrorType type, CaloGain::CaloGain g, bool xi
   if (!m_history) return -999;
   //njpb don't see the point of next line, commenting out
   //if (g != CaloGain::UNKNOWNGAIN && type != RingShapeError) type = CellShapeError;
-  std::unique_ptr<const ShapeErrorData> sed (m_history->shapeErrorData(g == CaloGain::UNKNOWNGAIN ? gain() : g, type));
+  std::unique_ptr<const ShapeErrorData> sed = m_history->shapeErrorData(g == CaloGain::UNKNOWNGAIN ? gain() : g, type);
   if (!sed) return -999;
   double val = (sed->isInRange(sample) ? (xip ? sed->xip()(sample) : sed->xi()(sample)) : -999);
   return val;
@@ -474,7 +464,7 @@ double Data::xi(short sample, ShapeErrorType type, CaloGain::CaloGain g, bool xi
 double Data::xiNorm(ShapeErrorType type) const
 {
   if (!m_history) return -1;
-  std::unique_ptr<const ShapeErrorData> sed (m_history->shapeErrorData(gain(), type));
+  std::unique_ptr<const ShapeErrorData> sed = m_history->shapeErrorData(gain(), type);
   if (!sed) return -1;
   double val = TMath::Sqrt(sed->xi().Norm2Sqr());
   return val;
@@ -495,12 +485,30 @@ double Data::residualError(short sample1, short sample2, bool scale) const
 }
 
 
-double Data::_x(const DataFuncArgs&)   const { return  m_history->cellInfo()->position().X(); }
-double Data::_y(const DataFuncArgs&)   const { return  m_history->cellInfo()->position().Y(); }
-double Data::_z(const DataFuncArgs&)   const { return  m_history->cellInfo()->position().Z(); }
-double Data::_rt(const DataFuncArgs&)  const { return  m_history->cellInfo()->rt(); }
-double Data::_eta(const DataFuncArgs&) const { return  m_history->cellInfo()->eta(); }
-double Data::_phi(const DataFuncArgs&) const { return  m_history->cellInfo()->phi(); }
+double Data::_x(const DataFuncArgs&)   const { 
+  if (auto ci = cellInfo(); !ci)[[unlikely]]  return 0.;
+  else return  ci->position().X(); 
+}
+double Data::_y(const DataFuncArgs&)   const {
+  if (auto ci = cellInfo(); !ci)[[unlikely]] return 0.;
+  else return  ci->position().Y(); 
+}
+double Data::_z(const DataFuncArgs&)   const {
+ if (auto ci = cellInfo(); !ci)[[unlikely]] return 0.;
+ else return  ci->position().Z(); 
+}
+double Data::_rt(const DataFuncArgs&)  const {
+ if (auto ci = cellInfo(); !ci)[[unlikely]] return 0.;
+ else return  ci->rt(); 
+}
+double Data::_eta(const DataFuncArgs&) const { 
+  if (auto ci = cellInfo(); !ci)[[unlikely]] return 0.;
+  else return  ci->eta(); 
+}
+double Data::_phi(const DataFuncArgs&) const {
+  if (auto ci = cellInfo(); !ci)[[unlikely]] return 0.; 
+  else return  ci->phi(); 
+}
 
 
 TString Data::gainStr(CaloGain::CaloGain gain) 
@@ -567,7 +575,7 @@ double Data::_ofcSigma(const DataFuncArgs& args) const
 {
   double result = -9999;
   if (!m_history) return result;
-  std::unique_ptr<OFC> ofc (m_history->ofc(m_index));
+  std::unique_ptr<OFC> ofc = m_history->ofc(m_index);
   if (ofc->isInRange(args.i1))
     result = TMath::Sqrt(ofc->Gamma()(args.i1, args.i1));
   return result;
@@ -578,7 +586,7 @@ double Data::_ofcGamma(const DataFuncArgs& args) const
 {
   double result = -9999;
   if (!m_history) return result;
-  std::unique_ptr<OFC> ofc (m_history->ofc(m_index));
+  std::unique_ptr<OFC> ofc = m_history->ofc(m_index);
   if (ofc->isInRange(args.i1) && ofc->isInRange(args.i2))
     result = ofc->Gamma()(args.i1, args.i2);
   return result;

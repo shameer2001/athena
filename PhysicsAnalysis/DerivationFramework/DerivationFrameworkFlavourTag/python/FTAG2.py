@@ -1,138 +1,228 @@
-# Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
-#====================================================================
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
+# ====================================================================
 # DAOD_FTAG2.py
-# This defines DAOD_FTAG2, an unskimmed DAOD format for Run 3 with an
-# event-level skim that requires at least two leptons (e or mu) with pT>18 GeV,
-# at least one of which must have pT>25 GeV.
-# It contains the variables and objects needed for the large majority 
-# of physics analyses in ATLAS.
-# It requires the flag FTAG2 in Derivation_tf.py   
-#====================================================================
+#
+# Dilepton-skimmed FTAG derivation for Data/MC studies
+# Built from FTAG1 content plus targeted skimming and thinning.
+# Requires the FTAG2 flag in Derivation_tf.py
+# ====================================================================
+
+from __future__ import annotations
+
+from typing import Any, TYPE_CHECKING
 
 from AthenaConfiguration.ComponentAccumulator import ComponentAccumulator
 from AthenaConfiguration.ComponentFactory import CompFactory
 
-from DerivationFrameworkFlavourTag.FTAG1 import (
-    FTAG1Cfg
+from DerivationFrameworkFlavourTag.FTAG1 import FTAG1CoreCfg, FTAG1ExtraContentCfg
+from DerivationFrameworkInDet.InDetToolsConfig import (
+    EgammaTrackParticleThinningCfg,
+    JetConstituentThinningCfg,
+    JetGhostThinningCfg,
+    JetTrackParticleThinningCfg,
+    MuonTrackParticleThinningCfg,
+)
+from DerivationFrameworkPhys.PhysCommonConfig import PhysCommonAugmentationsCfg
+from DerivationFrameworkPhys.TriggerListsHelper import TriggerListsHelper
+from DerivationFrameworkTools.DerivationFrameworkToolsConfig import (
+    GenericObjectThinningCfg,
+    xAODStringSkimmingToolCfg,
 )
 
-# Main algorithm config
-def FTAG2KernelCfg(flags, name='FTAG2Kernel', **kwargs):
-    """Configure the derivation framework driving algorithm (kernel) for FTAG2"""
-    acc = ComponentAccumulator()
+if TYPE_CHECKING:
+    from AthenaConfiguration.AthConfigFlags import AthConfigFlags
 
-    # Common augmentations
-    from DerivationFrameworkPhys.PhysCommonConfig import PhysCommonAugmentationsCfg
-    acc.merge(PhysCommonAugmentationsCfg(flags, TriggerListsHelper = kwargs['TriggerListsHelper']))
 
-    lepton_skimming_expression = (
-        'count( (Muons.pt > 18*GeV) && (0 == Muons.muonType || 1 == Muons.muonType || 4 == Muons.muonType) ) '
-        '+ count(( Electrons.pt > 18*GeV) && ((Electrons.Loose) || (Electrons.DFCommonElectronsLHLoose))) >= 2 '
-        '&& '
-        'count( (Muons.pt > 25*GeV) && (0 == Muons.muonType || 1 == Muons.muonType || 4 == Muons.muonType) ) '
-        '+ count(( Electrons.pt > 25*GeV) && ((Electrons.Loose) || (Electrons.DFCommonElectronsLHLoose))) >= 1'
+def _get_lepton_skimming_expression() -> str:
+    """Return the FTAG2 dilepton skimming expression."""
+    muon_quality = "(0 == Muons.muonType || 1 == Muons.muonType || 4 == Muons.muonType)"
+    electron_quality = "((Electrons.Loose) || (Electrons.DFCommonElectronsLHLoose))"
+
+    return (
+        f"count( (Muons.pt > 18*GeV) && {muon_quality} ) "
+        f"+ count(( Electrons.pt > 18*GeV) && {electron_quality}) >= 2 "
+        "&& "
+        f"count( (Muons.pt > 25*GeV) && {muon_quality} ) "
+        f"+ count(( Electrons.pt > 25*GeV) && {electron_quality}) >= 1"
     )
 
-    skim_expr = lepton_skimming_expression
 
-    from DerivationFrameworkTools.DerivationFrameworkToolsConfig import (
-        xAODStringSkimmingToolCfg)
-    FTAG2SkimmingTool = acc.getPrimaryAndMerge(xAODStringSkimmingToolCfg(
-        flags, name = "FTAG2SkimmingTool", expression = skim_expr))
+def _get_thinning_tools(
+    flags: AthConfigFlags,
+    acc: ComponentAccumulator,
+    stream_name: str,
+) -> list[Any]:
+    """Configure FTAG2 thinning tools."""
+    thinning_tools = []
 
-    from DerivationFrameworkInDet.InDetToolsConfig import JetTrackParticleThinningCfg, MuonTrackParticleThinningCfg, EgammaTrackParticleThinningCfg, JetConstituentThinningCfg, JetGhostThinningCfg
-    from DerivationFrameworkTools.DerivationFrameworkToolsConfig import GenericObjectThinningCfg
+    # Keep ID tracks associated with selected leptons.
+    muon_tp_thinning_tool = acc.getPrimaryAndMerge(
+        MuonTrackParticleThinningCfg(
+            flags=flags,
+            name="FTAG2MuonTPThinningTool",
+            StreamName=stream_name,
+            MuonKey="Muons",
+            InDetTrackParticlesKey="InDetTrackParticles",
+        )
+    )
+    thinning_tools.append(muon_tp_thinning_tool)
 
-    thinningTools = []
-    # Include inner detector tracks associated with muons
-    FTAG2MuonTPThinningTool = acc.getPrimaryAndMerge(MuonTrackParticleThinningCfg(
-        flags,
-        name                    = "FTAG2MuonTPThinningTool",
-        StreamName              = kwargs['StreamName'],
-        MuonKey                 = "Muons",
-        InDetTrackParticlesKey  = "InDetTrackParticles"))
-    thinningTools.append(FTAG2MuonTPThinningTool)
-    
-    # Include inner detector tracks associated with electrons
-    FTAG2ElectronTPThinningTool = acc.getPrimaryAndMerge(EgammaTrackParticleThinningCfg(
-        flags,
-        name                    = "FTAG2ElectronTPThinningTool",
-        StreamName              = kwargs['StreamName'],
-        SGKey                   = "Electrons",
-        InDetTrackParticlesKey  = "InDetTrackParticles"))
-    thinningTools.append(FTAG2ElectronTPThinningTool)
+    electron_tp_thinning_tool = acc.getPrimaryAndMerge(
+        EgammaTrackParticleThinningCfg(
+            flags=flags,
+            name="FTAG2ElectronTPThinningTool",
+            StreamName=stream_name,
+            SGKey="Electrons",
+            InDetTrackParticlesKey="InDetTrackParticles",
+        )
+    )
+    thinning_tools.append(electron_tp_thinning_tool)
+
+    # Define the jet pT cut
+    pflow_jet_thinning_selection = "AntiKt4EMPFlowJets.pt > 15*GeV"
+    lctopo_jet_thinning_selection = "AntiKt4LCTopoJets.pt > 20*GeV"
+
+    # Keep small-R jet content above the calibration threshold.
+    pflow_jet_thinning_tool = acc.getPrimaryAndMerge(
+        GenericObjectThinningCfg(
+            flags=flags,
+            name="FTAG2AntiKt4EMPFlowJetsThinningTool",
+            StreamName=stream_name,
+            ContainerName="AntiKt4EMPFlowJets",
+            SelectionString=pflow_jet_thinning_selection,
+        )
+    )
+    lctopo_jet_thinning_tool = acc.getPrimaryAndMerge(
+        GenericObjectThinningCfg(
+            flags=flags,
+            name="FTAG2AntiKt4LCTopoJetsThinningTool",
+            StreamName=stream_name,
+            ContainerName="AntiKt4LCTopoJets",
+            SelectionString=lctopo_jet_thinning_selection,
+        )
+    )
+    thinning_tools.append(pflow_jet_thinning_tool)
+    thinning_tools.append(lctopo_jet_thinning_tool)
+
+    pflow_jet_tp_thinning_tool = acc.getPrimaryAndMerge(
+        JetTrackParticleThinningCfg(
+            flags=flags,
+            name="FTAG2AntiKt4EMPFlowJetsTPThinningTool",
+            StreamName=stream_name,
+            JetKey="AntiKt4EMPFlowJets",
+            SelectionString=pflow_jet_thinning_selection,
+            InDetTrackParticlesKey="InDetTrackParticles",
+        )
+    )
+    lctopo_jet_tp_thinning_tool = acc.getPrimaryAndMerge(
+        JetTrackParticleThinningCfg(
+            flags=flags,
+            name="FTAG2AntiKt4LCTopoJetsTPThinningTool",
+            StreamName=stream_name,
+            JetKey="AntiKt4LCTopoJets",
+            SelectionString=lctopo_jet_thinning_selection,
+            InDetTrackParticlesKey="InDetTrackParticles",
+        )
+    )
+    thinning_tools.append(pflow_jet_tp_thinning_tool)
+    thinning_tools.append(lctopo_jet_tp_thinning_tool)
+
+    ghost_tower_thinning_tool = acc.getPrimaryAndMerge(
+        JetGhostThinningCfg(
+            flags=flags,
+            name="FTAG2AntiKt4EMPFlowJetsGhostTowerThinningTool",
+            StreamName=stream_name,
+            JetKey="AntiKt4EMPFlowJets",
+            SelectionString=pflow_jet_thinning_selection,
+            GhostName="GhostTower",
+            GhostContainerName="CaloCalFwdTopoTowers",
+        )
+    )
+    thinning_tools.append(ghost_tower_thinning_tool)
+
+    jet_constituent_thinning_tool = acc.getPrimaryAndMerge(
+        JetConstituentThinningCfg(
+            flags=flags,
+            name="FTAG2AntiKt4EMPFlowJetsConstituentThinningTool",
+            StreamName=stream_name,
+            JetKey="AntiKt4EMPFlowJets",
+            SelectionString=pflow_jet_thinning_selection,
+            JetConstituentName="CHSG",
+            GlobalConstituentName="Global",
+            OtherObjectsName="CaloCalTopoClusters",
+        )
+    )
+    thinning_tools.append(jet_constituent_thinning_tool)
+
+    return thinning_tools
 
 
-    # Thin jets that are below their pT requirement GeV
-    FTAG2JetThinningTool = acc.getPrimaryAndMerge(GenericObjectThinningCfg(
-        flags,
-        name = "FTAG2AntiKt4EMPFlowJetsThinningTool",
-        StreamName = kwargs['StreamName'],
-        ContainerName = "AntiKt4EMPFlowJets",
-        SelectionString = 'AntiKt4EMPFlowJets.pt > 15*GeV',
-    ))
-    thinningTools.append(FTAG2JetThinningTool)
+def FTAG2KernelCfg(
+    flags: AthConfigFlags,
+    name: str = "FTAG2Kernel",
+    **kwargs: Any,
+) -> ComponentAccumulator:
+    """Configure the derivation kernel for FTAG2."""
+    acc = ComponentAccumulator()
 
-    # TrackParticles associated with small-R jets
-    FTAG2JetTPThinningTool = acc.getPrimaryAndMerge(JetTrackParticleThinningCfg(flags,
-        name            = "FTAG2AntiKt4EMPFlowJetsTPThinningTool",
-        StreamName      = kwargs['StreamName'],
-        JetKey          = "AntiKt4EMPFlowJets",
-        SelectionString = 'AntiKt4EMPFlowJets.pt > 15*GeV',
-        InDetTrackParticlesKey  = "InDetTrackParticles"))
-    thinningTools.append(FTAG2JetTPThinningTool)
-    
-    # Only keep forward calo towers associated with jets above pT threshold
-    FTAG2GhostTowerThinningTool = acc.getPrimaryAndMerge(JetGhostThinningCfg(
-        flags,
-        name                = "FTAG2AntiKt4EMPFlowJetsGhostTowerThinningTool",
-        StreamName          = kwargs['StreamName'],
-        JetKey              = "AntiKt4EMPFlowJets",
-        SelectionString = 'AntiKt4EMPFlowJets.pt > 15*GeV',
-        GhostName           = "GhostTower",
-        GhostContainerName  = "CaloCalFwdTopoTowers"
-    ))
-    thinningTools.append(FTAG2GhostTowerThinningTool)
+    acc.merge(
+        PhysCommonAugmentationsCfg(
+            flags=flags,
+            TriggerListsHelper=kwargs["trigger_lists_helper"],
+        )
+    )
 
-    # Only keep the charged and neutral constituents of jets above pT threshold
-    FTAG2JetConstituentThinningTool = acc.getPrimaryAndMerge(JetConstituentThinningCfg(
-        flags,
-        name                     = "FTAG2AntiKt4EMPFlowJetsConstituentThinningTool",
-        StreamName               = kwargs['StreamName'],
-        JetKey                   = "AntiKt4EMPFlowJets",
-        SelectionString = 'AntiKt4EMPFlowJets.pt > 15*GeV',
-        JetConstituentName       = "CHSG",
-        GlobalConstituentName    = "Global",
-        OtherObjectsName = "CaloCalTopoClusters"
-    ))
-    thinningTools.append(FTAG2JetConstituentThinningTool)
+    skimming_tool = acc.getPrimaryAndMerge(
+        xAODStringSkimmingToolCfg(
+            flags=flags,
+            name="FTAG2SkimmingTool",
+            expression=_get_lepton_skimming_expression(),
+        )
+    )
 
-    # Use ONLY the combined skimming tool
-    skimmingTools = [FTAG2SkimmingTool]
+    # FTAG2 reuses the FTAG1 jet reconstruction additions (LCTopo)
+    acc.merge(FTAG1ExtraContentCfg(flags))
 
-    # Finally the kernel itself
-    DerivationKernel = CompFactory.DerivationFramework.DerivationKernel
-    acc.addEventAlgo(DerivationKernel(name, SkimmingTools = skimmingTools, ThinningTools = thinningTools))
+    acc.addEventAlgo(
+        CompFactory.DerivationFramework.DerivationKernel(
+            name=name,
+            SkimmingTools=[skimming_tool],
+            ThinningTools=_get_thinning_tools(
+                flags=flags,
+                acc=acc,
+                stream_name=kwargs["stream_name"],
+            ),
+        )
+    )
+
     return acc
 
 
-def FTAG2Cfg(flags):
+def FTAG2Cfg(
+    flags: AthConfigFlags,
+    name_tag: str = "FTAG2",
+) -> ComponentAccumulator:
+    """Configure the full FTAG2 derivation."""
     acc = ComponentAccumulator()
 
-    # Get the lists of triggers needed for trigger matching.
-    # This is needed at this scope (for the slimming) and further down in the config chain
-    # for actually configuring the matching, so we create it here and pass it down
-    # TODO: this should ideally be called higher up to avoid it being run multiple times in a train
-    from DerivationFrameworkPhys.TriggerListsHelper import TriggerListsHelper
-    FTAG2TriggerListsHelper = TriggerListsHelper(flags)
-    
-    # FTAG2 is FTAG1 content plus our skimming and thinning defined above
-    acc.merge(FTAG1Cfg(flags, name_tag='FTAG2'))
+    trigger_lists_helper = TriggerListsHelper(flags)
+    stream_name = "StreamDAOD_" + name_tag
 
-    # Common augmentations + skimming kernel
-    acc.merge(FTAG2KernelCfg(flags,
-                             name="FTAG2Kernel",
-                             StreamName = 'StreamDAOD_FTAG2',
-                             TriggerListsHelper = FTAG2TriggerListsHelper))
+    acc.merge(
+        FTAG2KernelCfg(
+            flags=flags,
+            name=name_tag + "Kernel",
+            stream_name=stream_name,
+            trigger_lists_helper=trigger_lists_helper,
+        )
+    )
+
+    acc.merge(
+        FTAG1CoreCfg(
+            flags=flags,
+            name_tag=name_tag,
+            trigger_lists_helper=trigger_lists_helper,
+        )
+    )
 
     return acc

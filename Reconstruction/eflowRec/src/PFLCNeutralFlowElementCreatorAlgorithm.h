@@ -1,11 +1,14 @@
-#ifndef PFLCNEUTRALFLOWELEMENTCREATORALGORITHM_H
-#define PFLCNEUTRALFLOWELEMENTCREATORALGORITHM_H
+/*
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
+*/
 
-#include "eflowRec/eflowCaloObject.h"
+#ifndef EFLOWREC_PFLCNEUTRALFLOWELEMENTCREATORALGORITHM_H
+#define EFLOWREC_PFLCNEUTRALFLOWELEMENTCREATORALGORITHM_H
+
+#include "eflowCaloObject.h"
 
 #include "AthenaBaseComps/AthReentrantAlgorithm.h"
 #include "GaudiKernel/ToolHandle.h"
-#include "StoreGate/DataHandle.h"
 
 #include "xAODCaloEvent/CaloCluster.h"
 #include "xAODPFlow/FlowElement.h"

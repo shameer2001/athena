@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #include "src/GaussianSumFitterTool.h"
@@ -24,7 +24,7 @@
 #include "Acts/Utilities/Helpers.hpp"
 #include "Acts/EventData/VectorMultiTrajectory.hpp"
 #include "Acts/EventData/VectorTrackContainer.hpp"
-#include "Acts/EventData/TrackParameters.hpp"
+#include "Acts/EventData/BoundTrackParameters.hpp"
 #include "Acts/Utilities/Logger.hpp"
 #include "Acts/Utilities/CalibrationContext.hpp"
 #include "ActsEvent/TrackContainer.h"
@@ -524,7 +524,7 @@ GaussianSumFitterTool::makeTrack(const EventContext& ctx,
              state.predicted(),
              state.predictedCovariance(),
              acts_track.particleHypothesis());
-      parm = m_ATLASConverterTool->actsTrackParametersToTrkParameters(actsParam, tgContext);
+      parm = m_ATLASConverterTool->actsTrackParametersToTrkParameters(ctx, actsParam, tgContext);
       auto boundaryCheck = m_boundaryCheckTool->boundaryCheck(*parm);
       // Check if this is a hole, a dead sensors or a state outside the sensor boundary
       ATH_MSG_VERBOSE("Check if this is a hole, a dead sensors or a state outside the sensor boundary");
@@ -550,7 +550,7 @@ GaussianSumFitterTool::makeTrack(const EventContext& ctx,
              state.filtered(),
              state.filteredCovariance(),
              acts_track.particleHypothesis());
-      parm = m_ATLASConverterTool->actsTrackParametersToTrkParameters(actsParam, tgContext);
+      parm = m_ATLASConverterTool->actsTrackParametersToTrkParameters(ctx, actsParam, tgContext);
       typePattern.set(Trk::TrackStateOnSurface::Outlier);
     }
     // The state is a measurement state, use smoothed parameters 
@@ -563,7 +563,7 @@ GaussianSumFitterTool::makeTrack(const EventContext& ctx,
              acts_track.particleHypothesis());
       
       actsSmoothedParam.push_back(std::make_unique<const Acts::BoundTrackParameters>(Acts::BoundTrackParameters(actsParam)));
-      parm = m_ATLASConverterTool->actsTrackParametersToTrkParameters(actsParam, tgContext);
+      parm = m_ATLASConverterTool->actsTrackParametersToTrkParameters(ctx, actsParam, tgContext);
       typePattern.set(Trk::TrackStateOnSurface::Measurement);
     }
 
@@ -588,7 +588,7 @@ GaussianSumFitterTool::makeTrack(const EventContext& ctx,
                  acts_track.parameters(), 
                  acts_track.covariance(),
                  acts_track.particleHypothesis());
-  std::unique_ptr<Trk::TrackParameters> per = m_ATLASConverterTool->actsTrackParametersToTrkParameters(actsPer, tgContext);
+  std::unique_ptr<Trk::TrackParameters> per = m_ATLASConverterTool->actsTrackParametersToTrkParameters(ctx, actsPer, tgContext);
   std::bitset<Trk::TrackStateOnSurface::NumberOfTrackStateOnSurfaceTypes> typePattern;
   typePattern.set(Trk::TrackStateOnSurface::Perigee);
   const Trk::TrackStateOnSurface *perState = new Trk::TrackStateOnSurface(nullptr, std::move(per), nullptr, typePattern);

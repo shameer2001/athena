@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 import os
 
@@ -21,7 +21,7 @@ def trigGlobalTag(flags):
     """Return global conditions data to be used in the HLT. Return None to indicate that
     no trigger-specific tag is required. Used for IOVDb.GlobalTag in AllConfigFlags.py.
     """
-    return None if flags.Input.isMC else 'CONDBR2-HLTP-2025-01'
+    return None if flags.Input.isMC else 'CONDBR2-HLTP-2026-01'
 
 def trigGeoTag(flags):
     """Return geometry tag to be used in the HLT. Returns None to indicate that
@@ -33,7 +33,7 @@ def trigGeoTag(flags):
 def createTriggerFlags(doTriggerRecoFlags):
     flags = AthConfigFlags()
 
-    flags.addFlag('Trigger.doLVL1', lambda prevFlags: prevFlags.Input.isMC,
+    flags.addFlag('Trigger.doLVL1', lambda prevFlags: (prevFlags.Input.isMC and prevFlags.Trigger.doHLT),
                   help='enable L1 simulation')
 
     flags.addFlag('Trigger.doHLT', False,
@@ -185,19 +185,19 @@ def createTriggerFlags(doTriggerRecoFlags):
             elif "TrigNavigation" in collections:
                 _log.info("Determined EDMVersion to be 2, because TrigNavigation found in POOL file")
                 return 2
-            elif flags.Trigger.doHLT:
-                if flags.GeoModel.Run >= LHCPeriod.Run4:
-                    _log.info("Determined EDMVersion to be 4, because we're now running the trigger and GeoModel.Run >= 4")
-                    return 4
-                else:
-                    _log.info("Determined EDMVersion to be 3, because we're now running the trigger")
-                    return 3
             elif any("HLTNav_Summary" in s for s in collections):
                 if flags.GeoModel.Run >= LHCPeriod.Run4:
                     _log.info("Determined EDMVersion to be 4, because HLTNav_Summary.* found in POOL file and GeoModel.Run >= 4")
                     return 4
                 else:
                     _log.info("Determined EDMVersion to be 3, because HLTNav_Summary.* found in POOL file")
+                    return 3
+            elif flags.Trigger.doHLT or flags.Trigger.doLVL1:
+                if flags.GeoModel.Run >= LHCPeriod.Run4:
+                    _log.info("Determined EDMVersion to be 4, because we're now running the trigger and GeoModel.Run >= 4")
+                    return 4
+                else:
+                    _log.info("Determined EDMVersion to be 3, because we're now running the trigger")
                     return 3
             elif not flags.Input.Collections:
                 # Special case for empty input files (can happen in merge jobs on the grid)
@@ -306,10 +306,20 @@ def createTriggerFlags(doTriggerRecoFlags):
     flags.addFlag("Trigger.Online.useEFByteStreamSvc", False,
                   help='use online EF ByteStream services')
     flags.addFlag('Trigger.Online.EFInterface.Files', [])
+    flags.addFlag('Trigger.Online.EFInterface.OutputFileName', '')
     flags.addFlag('Trigger.Online.EFInterface.LoopFiles', False)
     flags.addFlag('Trigger.Online.EFInterface.NumEvents', -1)
     flags.addFlag('Trigger.Online.EFInterface.SkipEvents', 0)
     flags.addFlag('Trigger.Online.EFInterface.RunNumber', 0)
+    flags.addFlag('Trigger.Online.EFInterface.T0ProjectTag', '')
+    flags.addFlag('Trigger.Online.EFInterface.BeamType', 0)
+    flags.addFlag('Trigger.Online.EFInterface.BeamEnergy', 0)
+    flags.addFlag('Trigger.Online.EFInterface.TriggerType', 0)
+    flags.addFlag('Trigger.Online.EFInterface.Stream', '')
+    flags.addFlag('Trigger.Online.EFInterface.Lumiblock', 0)
+    flags.addFlag('Trigger.Online.EFInterface.DetMask', '00000000000000000000000000000000')
+    flags.addFlag('Trigger.Online.EFInterface.LibraryName', 'TrigDFEmulator',
+                  help='Name of the EFDF interface shared library to load')
     
     flags.addFlag('Trigger.Online.useOnlineTHistSvc', False,
                   help='use online THistSvc')
@@ -332,6 +342,8 @@ def createTriggerFlags(doTriggerRecoFlags):
 
     flags.addFlag('Trigger.ESDEDMSet', 'ESD',
                   help='list of EDM objects to be written to ESD')
+
+    flags.addFlag('Trigger.addRun3LowMuEDM', lambda prevFlags: "pp_lowMu_run3" in prevFlags.Trigger.triggerMenuSetup, help="Specify whether to add dedicated low mu EDM. Default is dependent on the menu setup." )
 
     flags.addFlag('Trigger.ExtraEDMList', [],
                   help='list of extra EDM objects to be stored (for testing). Supported features: Add new items. Add extra decorations to existing Aux. Add additional output targets.')
@@ -474,8 +486,7 @@ def createTriggerRecoFlags():
         muonflags.Muon.useTGCPriorNextBC=True
         muonflags.Muon.MuonTrigger=True
         muonflags.Muon.SAMuonTrigger=True
-        muonflags.Muon.runCommissioningChain=False
-        muonflags.Muon.enableErrorTuning=False 
+        muonflags.Muon.enableErrorTuning=False
         return muonflags
     flags.addFlagsCategory('Trigger.Offline.SA', __muonSA, prefix=True)
 

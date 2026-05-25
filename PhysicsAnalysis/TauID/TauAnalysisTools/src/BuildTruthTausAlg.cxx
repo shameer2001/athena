@@ -1,3 +1,6 @@
+/*
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
+*/
 #include "BuildTruthTausAlg.h"
 #include "GaudiKernel/EventContext.h"
 
@@ -15,8 +18,6 @@ namespace TauAnalysisTools {
 
   StatusCode BuildTruthTausAlg::execute(const EventContext& ctx) const
   {
-    using ITaus = TauAnalysisTools::IBuildTruthTaus::ITruthTausEvent;
-
     TauAnalysisTools::BuildTruthTaus::TruthTausEvent taus;
 
     ATH_CHECK(m_buildTruthTaus->retrieveTruthTaus(taus, ctx));

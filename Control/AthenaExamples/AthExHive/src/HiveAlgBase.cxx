@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #include "HiveAlgBase.h"
@@ -11,7 +11,7 @@
 
 HiveAlgBase::HiveAlgBase( const std::string& name, 
 			  ISvcLocator* pSvcLocator ) : 
-  ::AthAlgorithm( name, pSvcLocator )
+  ::AthReentrantAlgorithm( name, pSvcLocator )
 {}
 
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
@@ -37,9 +37,8 @@ StatusCode HiveAlgBase::initialize() {
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
 unsigned int
-HiveAlgBase::sleep() {
+HiveAlgBase::sleep(const EventContext& ctx) const {
 
-  const auto& ctx = Gaudi::Hive::currentContext();
   ATHRNG::RNGWrapper* rngWrapper = m_rngSvc->getEngine(this);
   rngWrapper->setSeed( name(), ctx );
 
@@ -55,7 +54,7 @@ HiveAlgBase::sleep() {
   }
 
   // accumulate data in the HiveExSvc
-  m_hes->add( name(),sleep );
+  m_hes->add( ctx, name(), sleep );
 
   return sleep;
 

@@ -60,7 +60,7 @@ namespace ActsTrk {
           const InDetDD::SiDetectorElement* element = detElements.getDetectorElement(
                 useTopSp ? sp->elementIdList().back() : sp->elementIdList().front());
           const Trk::Surface& atlas_surface = element->surface();
-          return this->m_ATLASConverterTool->trkSurfaceToActsSurface(atlas_surface);
+          return *m_ATLASConverterTool->trkSurfaceToActsSurface(atlas_surface);
         };
 
       std::optional<Acts::BoundTrackParameters> optTrackParams =
@@ -84,7 +84,7 @@ namespace ActsTrk {
   }
 
   bool SeedsToTrackParamsAlg::shouldReverseSearch(const ActsTrk::Seed& seed) const {
-    const auto& bottom_sp = seed.sp().front();
+    const xAOD::SpacePoint* bottom_sp = seed.sp().front();
 
     const double r = bottom_sp->radius();
     const double z = std::abs(bottom_sp->z());

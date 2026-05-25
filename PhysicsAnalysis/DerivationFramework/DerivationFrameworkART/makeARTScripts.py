@@ -7,17 +7,18 @@ makeTrains=True
 
 formatList = ["PHYSVAL","PHYS","PHYSLITE",
               "LLP1","LLJ1","HIGG1D1","HIGG1D2", "HIGG9D1"
-              "JETM1","JETM2","JETM3","JETM4","JETM5","JETM12",
+              "JETM1","JETM2","JETM3","JETM4","JETM5","JETM7","JETM12","JETM42",
               "IDTR2",
               "EGAM1","EGAM2","EGAM3","EGAM4","EGAM5","EGAM7","EGAM8","EGAM9","EGAM10",
-              "FTAG1","FTAG2","FTAG3","FTAG4","FTAG5","FTAGPU","FTAGXBB",
-              "BPHY1","BPHY2","BPHY3","BPHY4","BPHY5","BPHY6","BPHY10","BPHY12","BPHY15","BPHY16","BPHY18","BPHY21","BPHY22",
+              "FTAG1","FTAG1LITE","FTAG2","FTAG3","FTAG4","FTAG5","FTAGPU","FTAGXBB",
+              "BPHY1","BPHY2","BPHY3","BPHY4","BPHY5","BPHY6","BPHY10","BPHY12","BPHY14","BPHY15","BPHY16","BPHY18","BPHY21","BPHY22",
               "BPHY23","BPHY24",
               "STDM6","STDM7","STDM13","STDM16","STDM17",
               "SUSY20",
               "TRIG8","TRIG9","TRIG10",
               "MUON1", "MUON5",
-              "TCAL1"
+              "TCAL1",
+              "TOPQ7"
 ]
 
 truthFormatList = ["TRUTH0", "TRUTH1", "TRUTH3"]
@@ -49,6 +50,7 @@ def generateText(formatName,label,inputFile,isTruth,isMC,nEvents):
    outputFile.write("# art-include: main/Athena"+"\n")
    outputFile.write("# art-description: DAOD building "+formatName+" "+label+"\n")
    outputFile.write("# art-type: grid"+"\n")
+   outputFile.write("# art-memory: 4096"+"\n")
    outputFile.write("# art-output: *.pool.root"+"\n")
    outputFile.write("# art-output: checkFile*.txt"+"\n")
    outputFile.write("# art-output: checkxAOD*.txt"+"\n")
@@ -126,6 +128,23 @@ def generateTrains(formatList,label,inputFile,isMC,nEvents):
 
 if (makeDataDAODs or makeMCDAODs):
    for formatName in formatList:
+      # Special cases
+      if formatName == "JETM7":
+         # JETM7 requires per-vertex jet reconstruction, therefore running only over 100 events
+         if makeDataDAODs:
+            generateText(formatName,"data18",data18File,False,False,"100")
+            generateText(formatName,"data24",data24File,False,False,"100")
+         if makeMCDAODs:
+            generateText(formatName,"mc20",mc20File,False,True,"100")
+            generateText(formatName,"mc23",mc23File,False,True,"100")
+            generateText(formatName,"mc21_14TeV_",mc21_14TeV_File,False,True,"100")
+         continue
+      if formatName == "JETM42":
+         # JETM42 currently only used for upgrade studies
+         if makeMCDAODs:
+            generateText(formatName,"mc21_14TeV_",mc21_14TeV_File,False,True,"-1")
+         continue
+      # End special cases
       if makeDataDAODs: 
          generateText(formatName,"data18",data18File,False,False,"-1")
          generateText(formatName,"data22",data22File,False,False,"-1")
@@ -135,7 +154,8 @@ if (makeDataDAODs or makeMCDAODs):
          generateText(formatName,"mc20",mc20File,False,True,"-1")
          generateText(formatName,"mc23",mc23File,False,True,"-1")
          generateText(formatName,"mc21_14TeV_",mc21_14TeV_File,False,True,"-1")  
-      generateText("NCB1","data23cos",data23CosFile,False,False,"-1")
+   generateText("NCB1","data23cos",data23CosFile,False,False,"-1")
+
 if makeTruthDAODs:
    for formatName in truthFormatList:
       generateText(formatName,"mc23",truthFile,True,False,"1000")

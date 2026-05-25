@@ -1,10 +1,10 @@
 /*
-  Copyright (C) 2002-2024 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
-
 #include "AthenaMonitoringKernel/Monitored.h"
 #include "xAODInDetMeasurement/ContainerAccessor.h"
 #include "ActsInterop/TableUtils.h"
+#include "AthAllocators/DataPool.h"
 
 namespace ActsTrk {
 
@@ -97,21 +97,40 @@ StatusCode ClusterizationAlg<IClusteringTool, useCache>::execute(const EventCont
 
   std::vector<bool> toBeProcessedIds(elements->size(), false);
 
-  std::vector<const InDetDD::SiDetectorElement*> processedElements {};
-  processedElements.reserve(elements->size());
-  std::vector<typename IClusteringTool::ClusterCollection> clusterCollection {};
-  clusterCollection.reserve(elements->size());
-
   std::vector<Cache_IDCLock> idclocks;
 
-  Acts::Ccl::ClusteringData data;
-  
+  unsigned int n_rdos_total=0u;
+  unsigned int n_cluster_total=0u;
+  unsigned int n_modules=0u;
+  // numbers not double counting corrected.
+  // So, in case of large overlap of ROIs, will overallocate
+  // the temporary cluster collection
+  for (const auto* roi : *roiCollection) {
+     // get list of ids
+     listOfIds.clear();
+     m_regionSelector->lookup(ctx)->HashIDList(*roi, listOfIds);
+     auto [roi_n_cluster, roi_n_rdos] = m_clusteringTool->countCells(*rdoContainer, listOfIds,*elements );
+     n_cluster_total += roi_n_cluster;
+     n_rdos_total += roi_n_rdos;
+     n_modules += listOfIds.size();
+  }
+
+  typename IClusteringTool::CellContainer cellContainer(n_modules, n_cluster_total, n_rdos_total);
+
   // loop on ROIs
+  unsigned int nRDOs = 0u;
   std::size_t nClusters = 0ul;
+  // if the roiCollection is larger than one than listOfIds does not contain the correct
+  // HashIDList and the lists have to be requested again.
+  bool request_id_list_again = roiCollection->size()!=1;
   for (const auto* roi : *roiCollection) {
     // get list of ids
-    listOfIds.clear();    
-    m_regionSelector->lookup(ctx)->HashIDList(*roi, listOfIds);
+    // if the roi collection contains a single element listOfIds
+    // already contains the result
+    if (request_id_list_again) {
+       listOfIds.clear();
+       m_regionSelector->lookup(ctx)->HashIDList(*roi, listOfIds);
+    }
 
     // loop on IDs
     for (const IdentifierHash& id : listOfIds) {      
@@ -148,59 +167,55 @@ StatusCode ClusterizationAlg<IClusteringTool, useCache>::execute(const EventCont
       if constexpr (useCache) {
 	idclocks.push_back( std::move(cache_wh) );
       }
-      
-      m_stat[kNRdo] += rdos->size();
       // make ACTS clusters
       ATH_CHECK( m_clusteringTool->clusterize(ctx,
 					      *rdos,
 					      *detEleStatus,
 					      *element,
-                data,
-					      clusterCollection) );
-      processedElements.push_back( element );
-      nClusters += clusterCollection.back().size();
+					      cellContainer) );
+      nRDOs+=rdos->size();
+      nClusters += cellContainer.m_moduleClusterRange.back().nClusters();
     } // loop on IDs
   } // loop on ROIs
 
   mon_nclusters = nClusters;
   
   SG::WriteHandle<ClusterContainer> clusterHandle = SG::makeHandle(m_clusterContainerKey, ctx);
-  ATH_CHECK(clusterHandle.record( std::make_unique<ClusterContainer>(),
+  ATH_CHECK(clusterHandle.record( std::make_unique<ClusterContainer>(SG::VIEW_ELEMENTS, SG::ALWAYS_TRACK_INDICES),
 				  std::make_unique<ClusterAuxContainer>() ));
   ClusterContainer *clusterContainer = clusterHandle.ptr();
 
   using xAODCluster_t = typename ClusterContainer::base_value_type;
-  clusterContainer->push_new(nClusters, [] () {return new xAODCluster_t();});
+  DataPool<xAODCluster_t> pool (nClusters);
+  clusterContainer->push_new(nClusters, [&pool]() {return pool.nextElementPtr();});
+
+  std::any cache = m_clusteringTool->createEventDataCache (*clusterHandle,cellContainer.nCellsTotal());
 
   // Fill the collection to xAOD format, computing necessary quantities
   std::size_t xaodCounter = 0ul;
-  typename ClusterContainer::iterator finalElement = clusterContainer->end();
-  for (std::size_t i(0); i<clusterCollection.size(); ++i) {
-    const InDetDD::SiDetectorElement* element = processedElements[i];
-    typename IClusteringTool::ClusterCollection& actsClusters = clusterCollection[i];
-
-    typename ClusterContainer::iterator itr = clusterContainer->begin() + xaodCounter;
-    if ( std::distance(itr, finalElement) < static_cast<long int>(actsClusters.size()) ) {
-      ATH_MSG_ERROR("Inconsistent size of clusters");
-      return StatusCode::FAILURE;
-    }
+  for (std::size_t i(0); i<cellContainer.size(); ++i) {
+    const InDetDD::SiDetectorElement* element = elements->getDetectorElement(cellContainer.moduleClusterRange(i).idHash);
 
     ATH_CHECK( m_clusteringTool->makeClusters(ctx,
-					      actsClusters,
+                                              *rdoContainer,
+                                              cellContainer,
+                                              i,
 					      *element,
-					      itr) );
-    
+                                              xaodCounter,
+                                              *clusterContainer,
+                                              cache) );
+    assert( i < cellContainer.nModules() ) ;
+    unsigned int n_new_clusters=cellContainer.moduleClusterRange(i).nClusters();
     if constexpr (useCache) {
-      // add to the cache
       ATH_CHECK(Cache::Helper<BaseClusterType>::insert(idclocks[i],
 						       clusterContainer,
 						       xaodCounter,
-						       xaodCounter + actsClusters.size()));
+						       xaodCounter + n_new_clusters));
     }
-
-    xaodCounter += actsClusters.size();
+    xaodCounter+=n_new_clusters;
   }
 
+  m_stat[kNRdo] += nRDOs;
   m_stat[kNClusters] += clusterContainer->size();
   ATH_MSG_DEBUG("Clusters produced size: "<<clusterContainer->size());
   timer_processing.stop();

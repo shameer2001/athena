@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 ///////////////////////////////////////////////////////////////////
@@ -27,7 +27,6 @@
 #include "GaudiKernel/ConcurrencyFlags.h"
 
 #include "StoreGate/StoreGateSvc.h"             // Storegate stuff
-#include "StoreGate/DataHandle.h"
 #include "AthenaKernel/DefaultKey.h"
 #include "SGTools/StlVectorClids.h"
 
@@ -177,7 +176,7 @@ StatusCode DerivationFramework::DerivationKernel::execute() {
   // Loop over the filters
   for (const auto &  skimmingTool : m_skimmingTools) {
     ATH_MSG_DEBUG("Entering " << skimmingTool->name());
-    if (!(skimmingTool->eventPassesFilter())) {
+    if (!(skimmingTool->eventPassesFilter(ctx))) {
       acceptEvent=false;
       ATH_MSG_DEBUG("This event failed the " << skimmingTool->name() << " filter. Therefore it will not be recorded.");
       break;
@@ -210,7 +209,7 @@ StatusCode DerivationFramework::DerivationKernel::execute() {
 
   for (const auto &  thinningTool : m_thinningTools) {
     ATH_MSG_DEBUG("Entering " << thinningTool->name());
-    if ( thinningTool->doThinning().isFailure() ) {
+    if ( thinningTool->doThinning(ctx).isFailure() ) {
       ATH_MSG_ERROR("Thinning failed!");
       return StatusCode::FAILURE;
     }

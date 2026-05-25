@@ -1,5 +1,5 @@
 #
-#  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+#  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 #
 
 from AthenaCommon.Logging import logging
@@ -97,10 +97,7 @@ def MuDataPrepViewDataVerifierCfg(flags):
                  ( 'MdtCsm_Cache' , 'StoreGateSvc+MdtCsmRdoCache' ),
                  ( 'RpcPad_Cache' , 'StoreGateSvc+RpcRdoCache' ),
                  ( 'RpcCoinDataCollection_Cache' , 'StoreGateSvc+RpcCoinCache' ),
-                 ( 'TgcPrepDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCache + 'PriorBC' ),
-                 ( 'TgcPrepDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCache + 'NextBC' ),
                  ( 'TgcPrepDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCache + 'AllBCs' ),
-                 ( 'TgcPrepDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCache ),
                  ( 'TgcCoinDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCoinCache + 'PriorBC' ),
                  ( 'TgcCoinDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCoinCache + 'NextBC' ),
                  ( 'TgcCoinDataCollection_Cache' , 'StoreGateSvc+' + MuonPrdCacheNames.TgcCoinCache + 'NextNextBC' ),
@@ -201,7 +198,7 @@ def muFastVDVCfg(flags, RoIs, postFix, InsideOutMode, extraLoads):
   # In insideout mode, need to inherit muon decoding objects for TGC, RPC, MDT, CSC
   dataObjects=[]
   if InsideOutMode:
-    dataObjects = [('Muon::TgcPrepDataContainer','StoreGateSvc+TGC_Measurements'),
+    dataObjects = [('Muon::TgcPrepDataContainer','StoreGateSvc+TGC_MeasurementsAllBCs'),
                    ('TgcRdoContainer' , 'StoreGateSvc+TGCRDO'),
                    ('Muon::RpcPrepDataContainer','StoreGateSvc+RPC_Measurements'),
                    ('Muon::MdtPrepDataContainer','StoreGateSvc+MDT_DriftCircles'),
@@ -333,13 +330,33 @@ def EFMuSADataPrepViewDataVerifierCfg(flags, RoIs, roiName):
     if flags.Muon.usePhaseIIGeoSetup:
         dataObjects += [( 'ActsGeometryContext' , 'StoreGateSvc+ActsAlignment' )]
 
-    if flags.Input.isMC and flags.Muon.scheduleActsReco:
+    if flags.Muon.setupTruthAlgorithms:
         dataObjects += [( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+MDT_SDO' ),
                         ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+MM_SDO' ),
                         ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+RPC_SDO' ),
                         ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+TGC_SDO' ),
                         ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+sTGC_SDO' ),
-                        ( 'McEventCollection' , 'StoreGateSvc+TruthEvent' )]
+                        ( 'McEventCollection' , 'StoreGateSvc+TruthEvent' ),
+                        # Truth muons containers and decorations
+                        ( 'xAOD::TruthParticleContainer' , 'StoreGateSvc+MuonTruthParticles' ), 
+                        ( 'xAOD::TruthParticleContainer' , 'StoreGateSvc+MuonTruthParticles.truthClassification' ), 
+                        ( 'xAOD::TruthParticleContainer' , 'StoreGateSvc+MuonTruthParticles.truthOrigin' ), 
+                        ( 'xAOD::TruthParticleContainer' , 'StoreGateSvc+MuonTruthParticles.truthParticleLink' ), 
+                        ( 'xAOD::TruthParticleContainer' , 'StoreGateSvc+MuonTruthParticles.truthType' ),
+                        # Truth segments and SDO-to-segment links
+                        ( 'xAOD::MuonSegmentContainer' , 'StoreGateSvc+MuonTruthSegments' ), 
+                        ( 'xAOD::MuonSegmentContainer' , 'StoreGateSvc+MuonTruthSegments.charge' ), 
+                        ( 'xAOD::MuonSegmentContainer' , 'StoreGateSvc+MuonTruthSegments.localSegPars' ), 
+                        ( 'xAOD::MuonSegmentContainer' , 'StoreGateSvc+MuonTruthSegments.pt' ), 
+                        ( 'xAOD::MuonSegmentContainer' , 'StoreGateSvc+MuonTruthSegments.simHitLinks' ), 
+                        ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+MDT_SDO.truthSegmentLink' ), 
+                        ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+MM_SDO.truthSegmentLink' ), 
+                        ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+RPC_SDO.truthSegmentLink' ), 
+                        ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+TGC_SDO.truthSegmentLink' ),
+                        ( 'xAOD::MuonSimHitContainer' , 'StoreGateSvc+sTGC_SDO.truthSegmentLink' ), 
+                        # Truth segment to truth particle links
+                        ( 'xAOD::MuonSegmentContainer' , 'StoreGateSvc+MuonTruthSegments.truthParticleLink' ), 
+                        ( 'xAOD::TruthParticleContainer' , 'StoreGateSvc+MuonTruthParticles.truthSegmentLinks' )]
 
     alg = CompFactory.AthViews.ViewDataVerifier( name = "VDVMuEFSA_"+roiName,
                                                 DataObjects = dataObjects)
@@ -347,11 +364,11 @@ def EFMuSADataPrepViewDataVerifierCfg(flags, RoIs, roiName):
     return result
 
 
-def muEFSARecoSequenceCfg( flags, RoIs, name):
+def muEFSARecoSequenceCfg( flags, RoIs, name, useBucketFilter=False):
 
     from MuonCombinedAlgs.MuonCombinedAlgsMonitoring import MuonCreatorAlgMonitoring
-    from MuonConfig.MuonSegmentFindingConfig import MuonSegmentFinderAlgCfg, MuonLayerHoughAlgCfg, MuonSegmentFilterAlgCfg
-    from MuonConfig.MuonTrackBuildingConfig import MuPatTrackBuilderCfg, EMEO_MuPatTrackBuilderCfg
+    from MuonConfig.MuonSegmentFindingConfig import MuonSegmentFinderAlgCfg, MuonLayerHoughAlgCfg
+    from MuonConfig.MuonTrackBuildingConfig import MuPatTrackBuilderCfg
     from xAODTrackingCnv.xAODTrackingCnvConfig import MuonStandaloneTrackParticleCnvAlgCfg
     from MuonCombinedConfig.MuonCombinedReconstructionConfig import MuonCombinedMuonCandidateAlgCfg, MuonCreatorAlgCfg
 
@@ -361,40 +378,65 @@ def muEFSARecoSequenceCfg( flags, RoIs, name):
 
     if flags.Muon.usePhaseIIGeoSetup and flags.Muon.scheduleActsReco:
 
-        # Schedule truth segment maker and truth hit association.
-        if flags.Input.isMC:
-            from xAODTruthCnv.xAODTruthCnvConfig import GEN_AOD2xAODCfg
-            acc.merge(GEN_AOD2xAODCfg(flags))
-            from MuonTruthAlgsR4.MuonTruthAlgsConfig import MuonTruthAlgsCfg
-            acc.merge(MuonTruthAlgsCfg(flags))
+        # Schedule reco-to-truth object association
+        if flags.Muon.setupTruthAlgorithms:
             from MuonObjectMarker.ObjectMarkerConfig import TruthMeasMarkerAlgCfg
-            acc.merge(TruthMeasMarkerAlgCfg(flags))
+            acc.merge(TruthMeasMarkerAlgCfg(flags, name = f"TruthMeasMarkerAlg{name}"))
+            from MuonTruthAlgsR4.MuonTruthAlgsConfig import TruthHitAssociationCfg, RecoSegmentTruthAssocCfg
+            acc.merge(TruthHitAssociationCfg(flags, useSDO=True, suffix=f'_{name}'))
+            acc.merge(RecoSegmentTruthAssocCfg(flags, name=f"MuonSegmentsFromR4TruthMatching{name}",
+                                                      SegmentKey="MuonSegmentsFromR4"))
 
         # Schedule muon EF reco
         from MuonSpacePointFormation.SpacePointFormationConfig import MuonSpacePointFormationCfg
-        acc.merge( MuonSpacePointFormationCfg( flags ) )
-        
-        ### Setup the new chain
-        from MuonPatternRecognitionAlgs.MuonPatternRecognitionConfig import MuonPatternRecognitionCfg
-        acc.merge(MuonPatternRecognitionCfg(flags))
+        acc.merge( MuonSpacePointFormationCfg( flags, suffix =f'_{name}' ) )
+    
+        if useBucketFilter:
+            from MuonInference.InferenceConfig import GraphBucketFilterToolCfg, GraphInferenceAlgCfg
+            bucketTool = acc.popToolsAndMerge(GraphBucketFilterToolCfg(flags, name=f"GraphBucketFilterTool_{name}", 
+                                                                                 WriteSpacePointKey=f"FilteredMlBuckets_{name}"))
+            acc.merge(GraphInferenceAlgCfg(flags, name = f"GraphInferenceAlg_{name}",
+                                                  InferenceTools=[bucketTool]))
 
+        # Pattern recognition & segment fitting
+        from MuonPatternRecognitionAlgs.MuonPatternRecognitionConfig import MuonEtaHoughTransformAlgCfg, MuonNSWSegmentFinderAlgCfg, MuonPhiHoughTransformAlgCfg, MuonSegmentFittingAlgCfg
+        segmentContainers = []
+        if flags.Detector.GeometrysTGC or flags.Detector.GeometryMM:
+            segmentContainers+=["MuonNswSegments"]
+            acc.merge(MuonEtaHoughTransformAlgCfg(flags, name=f"MuonNswEtaHoughTransformAlg_{name}", 
+                                                         EtaHoughMaxContainer = "MuonHoughNswMaxima", 
+                                                         SpacePointContainer = "NswSpacePoints"))
+            acc.merge(MuonNSWSegmentFinderAlgCfg(flags, name=f"MuonNswSegmentFinderAlg_{name}", 
+                                                        MuonNswSegmentWriteKey = segmentContainers[-1], 
+                                                        MuonNswSegmentSeedWriteKey = "MuonNswSegmentSeeds",
+                                                        CombinatorialReadKey = "MuonHoughNswMaxima"))
+        
+        if flags.Detector.GeometryMDT or flags.Detector.GeometryRPC or flags.Detector.GeometryTGC:
+            if flags.Muon.enableMLBucketFilter:
+                acc.merge(MuonEtaHoughTransformAlgCfg(flags, name = f"MuonEtaHoughTransformAlg_{name}",
+                                                             SpacePointContainer = "FilteredMlBuckets"))
+            else:
+                acc.merge(MuonEtaHoughTransformAlgCfg(flags, name = f"MuonEtaHoughTransformAlg_{name}"))
+            acc.merge(MuonPhiHoughTransformAlgCfg(flags, name = f"MuonPhiHoughTransformAlg_{name}"))
+            
+            segmentContainers+=["R4MuonSegments"]
+            acc.merge(MuonSegmentFittingAlgCfg(flags, name = f"MuonSegmentFittingAlg_{name}",
+                                                      OutSegmentContainer=segmentContainers[-1]))
+        
+        from MuonSegmentCnv.MuonSegmentCnvConfig import xAODSegmentCnvAlgCfg
+        acc.merge(xAODSegmentCnvAlgCfg(flags, name = f"MuonR4xAODSegmentCnvAlg_{name}", 
+                                              InSegmentKeys = segmentContainers))
+        
+        from MuonSegmentCnv.MuonSegmentCnvConfig import MuonR4SegmentCnvAlgCfg
+        acc.merge(MuonR4SegmentCnvAlgCfg(flags, name=f"MuonR4SegmentCnvAlg_{name}",
+                                                ReadSegments = segmentContainers,
+                                                WriteKey="TrackMuonSegments"))
     else: 
         acc.merge(MuonLayerHoughAlgCfg(flags, "TrigMuonLayerHoughAlg"))
-
-        # if NSW is excluded from reconstruction (during commissioning)
-        if flags.Muon.runCommissioningChain:
-            acc.merge(MuonSegmentFinderAlgCfg(flags, name="TrigMuonSegmentMaker_"+name,SegmentCollectionName="TrackMuonSegments_withNSW"))
-            acc.merge(MuonSegmentFilterAlgCfg(flags, name="TrigMuonSegmentFilter_"+name,SegmentCollectionName="TrackMuonSegments_withNSW",
-                                                        FilteredCollectionName="TrackMuonSegments", TrashUnFiltered=False, ThinStations=()))
-        else:
-            acc.merge(MuonSegmentFinderAlgCfg(flags, "TrigMuonSegmentMaker_"+name))
-
+        acc.merge(MuonSegmentFinderAlgCfg(flags, "TrigMuonSegmentMaker_"+name))
 
     from MuonSegmentTrackMaker.MuonTrackMakerAlgsMonitoring import MuPatTrackBuilderMonitoring
-    if flags.Muon.runCommissioningChain:
-        acc.merge(EMEO_MuPatTrackBuilderCfg(flags, name="TrigMuPatTrackBuilder_"+name ,MuonSegmentCollection = "TrackMuonSegments", MonTool = MuPatTrackBuilderMonitoring(flags, "MuPatTrackBuilderMonitoringSA_"+name), SpectrometerTrackOutputLocation="MuonSpectrometerTracks"))
-    else:
-        acc.merge(MuPatTrackBuilderCfg(flags, name="TrigMuPatTrackBuilder_"+name ,MuonSegmentCollection = "TrackMuonSegments", MonTool = MuPatTrackBuilderMonitoring(flags, "MuPatTrackBuilderMonitoringSA_"+name)))
+    acc.merge(MuPatTrackBuilderCfg(flags, name="TrigMuPatTrackBuilder_"+name ,MuonSegmentCollection = "TrackMuonSegments", MonTool = MuPatTrackBuilderMonitoring(flags, "MuPatTrackBuilderMonitoringSA_"+name)))
 
     acc.merge(MuonStandaloneTrackParticleCnvAlgCfg(flags, name = "TrigMuonStandaloneTrackParticleCnvAlg_"+name))
     acc.merge(MuonCombinedMuonCandidateAlgCfg(flags, name="TrigMuonCandidateAlg_"+name))
@@ -416,7 +458,7 @@ def muEFSARecoSequenceCfg( flags, RoIs, name):
 def VDVEFMuCBCfg(flags, RoIs, name, suffix):
   acc = ComponentAccumulator()
   dataObjects = [( 'Muon::MdtPrepDataContainer' , 'StoreGateSvc+MDT_DriftCircles' ),  
-                 ( 'Muon::TgcPrepDataContainer' , 'StoreGateSvc+TGC_Measurements' ),
+                 ( 'Muon::TgcPrepDataContainer' , 'StoreGateSvc+TGC_MeasurementsAllBCs' ),
                  ( 'Muon::RpcPrepDataContainer' , 'StoreGateSvc+RPC_Measurements' ),
                  ( 'TrigRoiDescriptorCollection' , 'StoreGateSvc+%s' % RoIs ),
                  ( 'xAOD::EventInfo' , 'StoreGateSvc+EventInfo' ),
@@ -567,7 +609,7 @@ def muEFCBRecoSequenceCfg( flags, RoIs, name, suffix ):
 def VDVMuInsideOutCfg(flags, name, candidatesName, suffix):
   acc = ComponentAccumulator()
   dataObjects = [( 'Muon::RpcPrepDataContainer' , 'StoreGateSvc+RPC_Measurements' ),
-                 ( 'Muon::TgcPrepDataContainer' , 'StoreGateSvc+TGC_Measurements' ),
+                 ( 'Muon::TgcPrepDataContainer' , 'StoreGateSvc+TGC_MeasurementsAllBCs' ),
                  ( 'MuonCandidateCollection' , 'StoreGateSvc+'+candidatesName ),
                  ('Trk::SegmentCollection' , 'StoreGateSvc+TrackMuonSegments')]
   if not isCosmic(flags): dataObjects += [( 'Muon::HoughDataPerSectorVec' , 'StoreGateSvc+HoughDataPerSectorVec')]
@@ -585,7 +627,7 @@ def VDVMuInsideOutCfg(flags, name, candidatesName, suffix):
 
 def muEFInsideOutRecoSequenceCfg(flags, RoIs, name, suffix ):
 
-  from MuonConfig.MuonSegmentFindingConfig import MuonSegmentFinderAlgCfg, MuonLayerHoughAlgCfg, MuonSegmentFilterAlgCfg
+  from MuonConfig.MuonSegmentFindingConfig import MuonSegmentFinderAlgCfg, MuonLayerHoughAlgCfg
   from MuonCombinedAlgs.MuonCombinedAlgsMonitoring import MuonCreatorAlgMonitoring
   from MuonCombinedConfig.MuonCombinedReconstructionConfig import MuonCreatorAlgCfg, MuGirlStauAlgCfg, StauCreatorAlgCfg, MuonInDetToMuonSystemExtensionAlgCfg, MuonInsideOutRecoAlgCfg, MuonCombinedInDetCandidateAlgCfg
   from MuonCombinedConfig.MuonCombinedRecToolsConfig import MuonInsideOutRecoToolCfg
@@ -601,15 +643,8 @@ def muEFInsideOutRecoSequenceCfg(flags, RoIs, name, suffix ):
     #Need to run hough transform at start of late muon chain   
     acc.merge(MuonLayerHoughAlgCfg(flags, "TrigMuonLayerHoughAlg_"+name,MuonPatternCombinationCollection="MuonLayerHoughCombis_"+name,
                                    Key_MuonLayerHoughToolHoughDataPerSectorVec="HoughDataPerSectorVec_"+name))
-    
 
-    # if NSW is excluded from reconstruction (during commissioning)
-    if flags.Muon.runCommissioningChain:
-      acc.merge(MuonSegmentFinderAlgCfg(flags, name="TrigMuonSegmentMaker_"+name,SegmentCollectionName="TrackMuonSegments_withNSW",MuonLayerHoughCombisKey="MuonLayerHoughCombis_"+name))
-      acc.merge(MuonSegmentFilterAlgCfg(flags, name="TrigMuonSegmentFilter_"+name,SegmentCollectionName="TrackMuonSegments_withNSW",
-                                                  FilteredCollectionName="TrackMuonSegments", TrashUnFiltered=False, ThinStations=())) 
-    else:
-      acc.merge(MuonSegmentFinderAlgCfg(flags, "TrigMuonSegmentMaker_"+name,MuonLayerHoughCombisKey="MuonLayerHoughCombis_"+name))
+    acc.merge(MuonSegmentFinderAlgCfg(flags, "TrigMuonSegmentMaker_"+name,MuonLayerHoughCombisKey="MuonLayerHoughCombis_"+name))
 
 
     # need to run precisions tracking for late muons, since we don't run it anywhere else
@@ -648,8 +683,6 @@ def muEFInsideOutRecoSequenceCfg(flags, RoIs, name, suffix ):
     acc.merge(MuonCreatorAlgCfg(flags, name="TrigMuonCreatorAlgInsideOut_"+name+suffix,  MuonCandidateLocation=[candidatesName], TagMaps=["muGirlTagMap"],InDetCandidateLocation="InDetCandidates_"+name+suffix,
                                          MuonContainerLocation = cbMuonName, ExtrapolatedLocation = "InsideOutCBExtrapolatedMuons"+suffix,
                                          MSOnlyExtrapolatedLocation = "InsideOutCBMSOnlyExtrapolatedMuons"+suffix, CombinedLocation = "InsideOutCBCombinedMuon"+suffix, MonTool = MuonCreatorAlgMonitoring(flags, "MuonCreatorAlgInsideOut_"+name+suffix)))
-
-
 
   return acc
 

@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2024 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 from AthenaConfiguration.ComponentAccumulator import ComponentAccumulator
 
@@ -11,7 +11,7 @@ def AthenaMonitoringAODRecoCfg(flags):
     if flags.DQ.Environment == 'AOD':
         info('Running on AOD: Scheduling rebuild of standard jet collections if necessary')
         from JetRecConfig.StandardSmallRJets import AntiKt4EMTopo, AntiKt4EMPFlow, AntiKt4LCTopo
-        from JetRecConfig.StandardLargeRJets import AntiKt10LCTopo_noVR, AntiKt10LCTopoTrimmed_trigger, AntiKt10UFOCSSKSoftDrop_trigger
+        from JetRecConfig.StandardLargeRJets import AntiKt10LCTopo_tau, AntiKt10UFOCSSKSoftDrop_trigger
         from AthenaConfiguration.Enums import BeamType
 
         # first, check small R jets, skip PFlow when running over cosmics
@@ -19,7 +19,7 @@ def AthenaMonitoringAODRecoCfg(flags):
                             if _.fullname() not in flags.Input.Collections]
         # if we reschedule small R jets, check if we need to reschedule large R as well
         if jets_to_schedule:
-            jets_to_schedule += [_ for _ in ((AntiKt10LCTopo_noVR, AntiKt10LCTopoTrimmed_trigger, AntiKt10UFOCSSKSoftDrop_trigger) if flags.Beam.Type is not BeamType.Cosmics else (AntiKt10LCTopo_noVR, AntiKt10LCTopoTrimmed_trigger))
+            jets_to_schedule += [_ for _ in ((AntiKt10LCTopo_tau, AntiKt10UFOCSSKSoftDrop_trigger) if flags.Beam.Type is not BeamType.Cosmics else (AntiKt10LCTopo_tau))
                                  if _.fullname() not in flags.Input.Collections]
 
         if jets_to_schedule:
@@ -29,6 +29,14 @@ def AthenaMonitoringAODRecoCfg(flags):
             
             for container in jets_to_schedule:
                 result.merge(JetRecCfg(flags, container))
+
+            # Schedule specific event shape for Run 3 PFlow jet calibration
+            if flags.Beam.Type is not BeamType.Cosmics:
+                from JetRecConfig.JetRecConfig import getConstitPJGAlg
+                from JetRecConfig.StandardJetConstits import stdConstitDic as cst
+                from JetRecConfig.JetInputConfig import buildEventShapeAlg
+                result.addEventAlgo(getConstitPJGAlg(cst.GPFlow, suffix='Neut'))
+                result.addEventAlgo(buildEventShapeAlg(cst.GPFlow, '', suffix = 'Neut' ))
 
         jet_collections = set([_.fullname().replace('Jets','') for _ in jets_to_schedule])
         btag_jet_collections = set(['AntiKt4EMTopo', 'AntiKt4EMPFlow'])

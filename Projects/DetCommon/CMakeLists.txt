@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2023 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 # Set up the project.
 cmake_minimum_required( VERSION 3.25 )
@@ -8,7 +8,7 @@ project( DetCommon VERSION ${_version} LANGUAGES C CXX )
 unset( _version )
 
 # Set the version of tdaq-common to use for the build:
-set( TDAQ-COMMON_VERSION "12-03-00" CACHE STRING
+set( TDAQ-COMMON_VERSION "13-00-00" CACHE STRING
    "The version of tdaq-common to use for the build" )
 set( TDAQ-COMMON_ATROOT
    "$ENV{TDAQ_RELEASE_BASE}/tdaq-common/tdaq-common-${TDAQ-COMMON_VERSION}"
@@ -20,7 +20,7 @@ find_package( AtlasCMake QUIET )
 # Build the project against LCG:
 set( LCG_VERSION_POSTFIX "a"   # Needs to match tdaq release (NO layer, ATLINFR-3977)
    CACHE STRING "Version postfix for the LCG release to use" )
-set( LCG_VERSION_NUMBER 108
+set( LCG_VERSION_NUMBER 109
    CACHE STRING "Version number for the LCG release to use" )
 # Reduced set of LCG components (i.e. no generators):
 set( LCG_COMPONENTS "externals"
@@ -35,6 +35,7 @@ find_package( tdaq-common )
 find_package( XercesC )
 find_package( libffi )
 find_package( gl2ps )
+find_package( Vc )
 
 # Set up the build/runtime environment:
 set( DetCommonReleaseEnvironment_DIR ${CMAKE_SOURCE_DIR}/cmake CACHE PATH

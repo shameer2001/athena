@@ -30,7 +30,8 @@ def setupArgParser():
     parser.add_argument("--skipEvents",default=0, type=int,
                         help="The number of events to skip")
     parser.add_argument("--threads", default=1, type=int, help="The number of threads to run")
-    parser.add_argument("--geometrytag",default="ATLAS-P2-RUN4-03-00-00", type=str,
+    from AthenaConfiguration.TestDefaults import defaultGeometryTags
+    parser.add_argument("--geometrytag",default=defaultGeometryTags.RUN4, type=str,
                         help="The geometry tag to use")
     parser.add_argument("--inputevntfile",
                         default=["/cvmfs/atlas-nightlies.cern.ch/repo/data/data-art/PhaseIIUpgrade/EVNT/mc15_14TeV.singlegeantino_E10GeV_etaFlatnp0_6.5M.evgen.EVNT.pool.root"], 
@@ -38,6 +39,8 @@ def setupArgParser():
                         help="The input EVNT file to use")
     parser.add_argument("--outputhitsfile",default="myHITS.pool.root", type=str,
                         help="The output HITS filename")
+    parser.add_argument("--outputfile",default="material-tracks.root", type=str,
+                        help="The output Geantino filename")
     return parser
 
 if __name__ == "__main__":
@@ -155,7 +158,7 @@ if __name__ == "__main__":
 
 
     from ActsConfig.ActsMaterialConfig import MaterialTrackWriterCfg
-    acc.merge(MaterialTrackWriterCfg(flags, useTrackingGeometry= False))
+    acc.merge(MaterialTrackWriterCfg(flags, useTrackingGeometry= False, FileName=args.outputfile))
 
     from MuonConfig.MuonConfigUtils import executeTest
     executeTest(acc)

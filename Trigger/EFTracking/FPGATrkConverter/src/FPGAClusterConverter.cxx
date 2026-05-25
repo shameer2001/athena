@@ -1,4 +1,4 @@
-// Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+// Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 #include "FPGAClusterConverter.h"
 
@@ -47,7 +47,7 @@ StatusCode FPGAClusterConverter::convertHits(const FPGATrackSimHitCollection& hi
   // reserve some memory
   pixelColl.reserve(hits.size());
   SCTColl.reserve(hits.size());
-  for(const auto& hit : hits) {
+  for(const FPGATrackSimHit* hit : hits) {
       const FPGATrackSimHit & h = *hit;
       std::vector<Identifier> rdoList{Identifier(h.getRdoIdentifier())};
 
@@ -133,7 +133,7 @@ StatusCode FPGAClusterConverter::convertHits(const FPGATrackSimHitCollection& hi
     // reserve some memory
   pixelCont.reserve(hits.size());
   SCTCont.reserve(hits.size());
-  for(const auto& hit : hits) {
+  for(const FPGATrackSimHit* hit : hits) {
       const FPGATrackSimHit & h = *hit;
       std::vector<Identifier> rdoList{Identifier(h.getIdentifier())};
 
@@ -407,10 +407,6 @@ StatusCode FPGAClusterConverter::createPixelCluster(const FPGATrackSimHit& h,con
     cov(1,1) = siWidth.z()*siWidth.z()/(12*siWidth.colRow().y()*siWidth.colRow().y());
   }
 
-  bool split = false;
-  float splitProb1 = 0;
-  float splitProb2 = 0;
-
   Eigen::Matrix<float,2,1> localPosition(localPos.x(), localPos.y()); 
   Eigen::Matrix<float,2,2> localCovariance;
   localCovariance.setZero();
@@ -427,8 +423,6 @@ StatusCode FPGAClusterConverter::createPixelCluster(const FPGATrackSimHit& h,con
   cl.globalPosition() = globalPosition; 
   cl.setChannelsInPhiEta(siWidth.colRow()[0], siWidth.colRow()[1]);
   cl.setWidthInEta(static_cast<float>(siWidth.widthPhiRZ()[1]));
-  cl.setIsSplit(split);
-  cl.setSplitProbabilities(splitProb1, splitProb2);
   ATH_MSG_DEBUG("\t\txaod width in eta " << cl.widthInEta());
 
   return StatusCode::SUCCESS;
@@ -805,7 +799,7 @@ StatusCode FPGAClusterConverter::getRdoList(std::vector<Identifier> &rdoList, co
 
 StatusCode FPGAClusterConverter::getStripsInfo(const xAOD::StripCluster& cl, float& halfStripLength, Amg::Vector3D& stripDirection, Amg::Vector3D& stripCenter) const {
 
-  const int &strip = m_SCTId->strip(cl.rdoList().front());
+  const int &strip = m_SCTId->strip(Identifier(cl.rdoList().front()));
   const IdentifierHash &hash = cl.identifierHash();
 
   const InDetDD::SiDetectorElement* sDE = m_SCTManager->getDetectorElement(hash);

@@ -20,6 +20,13 @@ usage () {
     exit 0
 }
 
+run() {
+  (
+    set -x
+    "$@"
+  )
+}
+
 inputRDO=""
 outputAOD=""
 nEvents="-1"
@@ -48,51 +55,21 @@ if [ ! -f $inputRDO ]; then
     exit 1
 fi
 
-## check out G-200 and build
-#git clone https://:@gitlab.cern.ch:8443/atlas-tdaq-ph2upgrades/atlas-tdaq-eftracking/traccc-integration/G-200.git
-## FIXME - temporary, until repo is public
-git clone https://:@gitlab.cern.ch:8443/maparo/G-200.git
-if [ ! -d G-200 ]; then
-  echo "Could not clone G-200 repository. Exiting."
-  exit 1
-fi
-if [ -z "$( ls -A G-200 )" ]; then
-  echo "Cloned an empty repository. Exiting."
-  exit 1
-fi
-#
-cd G-200
-mkdir build
-cd build
-#
-cmake ../traccc-athena
-rc=$?
-echo "G-200 cmake result: $rc"
-if [ $rc != 0 ]; then exit $rc; fi
-#
-make -j4
-rc=$?
-echo "G-200 make result: $rc"
-if [ $rc != 0 ]; then exit $rc; fi
-#
-# weird environment fix
-env > envlog.log
-source x*/setup.sh
-export `grep CMAKE_PREFIX_PATH envlog.log`
-cd ../..
-##
+source "$(dirname "$0")/setup_G200_ART.sh"
 
 ## running reconstruction
-Reco_tf.py --CA \
+run Reco_tf.py --CA \
     --maxEvents ${nEvents} \
     --preInclude 'InDetConfig.ConfigurationHelpers.OnlyTrackingPreInclude' \
-    --postInclude 'EFTracking.TrackingAlgConfig.TrackingAlgCfg' \
+    --postInclude 'EFTracking.TrackingAlgConfig.g2xxAlgCfg,ActsConfig.ActsPostIncludes.ACTSClusterPostInclude' \
+    --preExec 'from EFTracking.GpuEFTrackingConfigFlags import createGpuEFTrackingConfigFlags; \
+               flags.addFlagsCategory("Trigger.EFTracking.GPU", createGpuEFTrackingConfigFlags, prefix=True); \
+               flags.Trigger.EFTracking.GPU.inputDirectory="'"$PWD"'/ITk_data/"; \
+               flags.Trigger.EFTracking.GPU.pipeline="g200";' \
     --steering 'doRAWtoALL' \
     --inputRDOFile ${inputRDO} \
-    --outputAODFile ${outputAOD}
-    ## FIXME - temporarily not producing teachnical efficiencies plots
-    #--postInclude 'EFTracking.TrackingAlgConfig.TrackingAlgCfg,ActsConfig.ActsPostIncludes.ACTSClusterPostInclude' \
-    #--preExec 'flags.Tracking.writeExtendedSi_PRDInfo=True' \
+    --outputAODFile ${outputAOD} \
+    --perfmon fullmonmt
 
 rc=$?
 echo "Reco_tf.py result: $rc"

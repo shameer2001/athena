@@ -10,9 +10,9 @@
 
 import os,time,subprocess,glob,re,sys # noqa: F401 
 from AthenaCommon import Logging
-from MadGraphControl.MadGraphUtilsHelpers import error_check,setup_path_protection,get_runArgs_info,modify_param_card,checkSettingExists,checkSetting,checkSettingIsTrue # noqa: F401
+from MadGraphControl.MadGraphUtilsHelpers import error_check,modify_param_card # noqa: F401
 from MadGraphControl.MadGraphParamHelpers import do_PMG_updates # noqa: F401
-from MadGraphControl.MadGraphSystematicsUtils import convertSysCalcArguments,base_fragment_setup_check,get_pdf_and_systematic_settings,parse_systematics_arguments,SYSTEMATICS_WEIGHT_INFO_ALTDYNSCALES,SYSTEMATICS_WEIGHT_INFO,write_systematics_arguments # noqa: F401
+from MadGraphControl.MadGraphSystematicsUtils import convertSysCalcArguments,get_pdf_and_systematic_settings,parse_systematics_arguments,SYSTEMATICS_WEIGHT_INFO_ALTDYNSCALES,SYSTEMATICS_WEIGHT_INFO,write_systematics_arguments # noqa: F401
 
 mglog = Logging.logging.getLogger('MadGraphUtils')
 
@@ -46,6 +46,7 @@ class MGControl:
         self.keepJpegs = keepJpegs
         self.usePMGSettings = usePMGSettings
         self.run_card_params = []
+        self.beamEnergy = 0
         #is_gen_from gridpack
         self.is_gen_from_gridpack = os.access(MADGRAPH_GRIDPACK_LOCATION,os.R_OK)
         # Don't run if generating events from gridpack
@@ -79,9 +80,10 @@ class MGControl:
         a_card.close()
 
         madpath = os.environ['MADPATH']
+        self.MADGRAPH_COMMAND_STACK = []
         # Just in case
-        setup_path_protection()
-
+        self.setup_path_protection()
+        
         # Check if we have a special output directory
         process_dir = ''
         for l in process.split('\n'):
@@ -106,7 +108,6 @@ class MGControl:
         plugin_cmd = '--mode='+plugin if plugin is not None else ''
 
         # Note special handling here to explicitly print the process
-        self.MADGRAPH_COMMAND_STACK = []           #want to change to variable
         self.MADGRAPH_COMMAND_STACK += ['# All jobs should start in a clean directory']
         self.MADGRAPH_COMMAND_STACK += ['mkdir standalone_test; cd standalone_test']
         self.MADGRAPH_COMMAND_STACK += [' '.join([python,madpath+'/bin/mg5_aMC '+plugin_cmd+' << EOF\n'+process+'\nEOF\n'])]
@@ -131,15 +132,13 @@ class MGControl:
         if process_dir=='':
             raise RuntimeError('No diagrams for this process from list: '+str(sorted(glob.glob(os.getcwd()+'/*PROC*'),reverse=True)))
 
-        
-
         self.process_dir = process_dir
         self.get_config_cardloc()
         self.getConfigFromPath(self.config_path)
-        
+
         #load up the run card dictionary
         self.getRunCardDict()
-        
+
         # If requested, apply PMG default settings
         if usePMGSettings:
             do_PMG_updates(self.process_dir)
@@ -168,10 +167,29 @@ class MGControl:
         self.MADGRAPH_COMMAND_STACK += ['export MGaMC_PROCESS_DIR='+os.path.basename(self.process_dir)]
 
 
+
+    def setup_path_protection(self):
+        # Addition for models directory
+
+        if 'PYTHONPATH' in os.environ:
+            if not any( [('Generators/madgraph/models' in x) for x in os.environ['PYTHONPATH'].split(':') ]):
+                os.environ['PYTHONPATH'] += ':/cvmfs/atlas.cern.ch/repo/sw/Generators/madgraph/models/latest'
+                self.MADGRAPH_COMMAND_STACK += ['export PYTHONPATH=${PYTHONPATH}:/cvmfs/atlas.cern.ch/repo/sw/Generators/madgraph/models/latest']
+        # Make sure that gfortran doesn't write to somewhere it shouldn't
+        if 'GFORTRAN_TMPDIR' in os.environ:
+            return
+        if 'TMPDIR' in os.environ:
+            os.environ['GFORTRAN_TMPDIR']=os.environ['TMPDIR']
+            self.MADGRAPH_COMMAND_STACK += ['export GFORTRAN_TMPDIR=${TMPDIR}']
+            return
+        if 'TMP' in os.environ:
+            os.environ['GFORTRAN_TMPDIR']=os.environ['TMP']
+            self.MADGRAPH_COMMAND_STACK += ['export GFORTRAN_TMPDIR=${TMP}']
+        
     def getRunCardDict(self,lowercase=False):
-        ''' Builds a dictionary from the run card.
+        """Builds a dictionary from the run card.
         This function takes in the card location and saves the contents as a dictionary object in the MGControl class.
-        '''
+        """
         run_card = self.process_dir + '/Cards/run_card.dat'
         
         if os.access(run_card,os.R_OK):
@@ -199,10 +217,10 @@ class MGControl:
 
 
     def get_config_cardloc(self):
-        '''Gets the config card location and determines if the process is LO or NLO
+        """Gets the config card location and determines if the process is LO or NLO
         This function takes in the process diectory as an input and uses it to find the configuration.
         Using the path to the config path, we can determine if the process will require a LO or NLO configuration.
-        '''
+        """
         self.isNLO = None
         #Defining the possible config paths 
         lo_config_card = self.process_dir+'/Cards/me5_configuration.txt'
@@ -223,11 +241,11 @@ class MGControl:
 
         
     def getConfigFromPath(self, card_loc, lowercase=False):
-        '''Builds a dictionary from the config card.
+        """Builds a dictionary from the config card.
         This function creates a dictionary object configCardDict from the config card.
         Using the config card location, we copy over th settings to the dictionary.
         Note: This function is works in the same way as self.getRunCardDict() however with small changes based on how the card is written.
-        '''
+        """
         card = open(card_loc)
         #define the configCardDict object
         self.configCardDict = {}
@@ -245,26 +263,44 @@ class MGControl:
                     self.configCardDict[setting] = value # adds setting to the configCardDict
         card.close()
 
+
+    def get_runArgs_info(self,runArgs):
+        """This function gets the beam energy and random seed from the runArguments 
+        """
+        
+        if runArgs is None:
+            raise RuntimeError('runArgs must be provided!')
+        #Get Beam Energy
+        if hasattr(runArgs,'ecmEnergy'):
+            self.beamEnergy = runArgs.ecmEnergy / 2.
+        else:
+            raise RuntimeError("No center of mass energy found in runArgs.")
+        #Get random seed
+        if hasattr(runArgs,'randomSeed'):
+            self.random_seed = runArgs.randomSeed
+        else:
+            raise RuntimeError("No random seed found in runArgs.")
+
+        
     def add_runArgs(self, runArgs=None):
-        '''This function adds run arguments to the self.runCardDict.
+        """This function adds run arguments to the self.runCardDict.
         If the runArgs argument is left blank, the function will get the runArgs information before adding to the dictionary
-        '''
+        """
         if runArgs is not None:
-            beamEnergy,rand_seed = get_runArgs_info(runArgs) # Use get_runArgs_info function to retrieve runArgs
+            self.get_runArgs_info(runArgs) # Use get_runArgs_info function to retrieve runArgs
 
         # Check if the runArgs are already implemented.
         if 'iseed' not in self.runCardDict: #if there is no setting in self.runCardDict for iseed
-            self.runCardDict['iseed'] = rand_seed
+            self.runCardDict['iseed'] = self.random_seed
         if not self.isNLO and 'python_seed' not in self.runCardDict: #If the process is LO and there is no 'python_seed' setting in self.runCardDict
-            self.runCardDict['python_seed'] = rand_seed
+            self.runCardDict['python_seed'] = self.random_seed
         if 'beamenergy' in self.runCardDict: #if the beam energy is defined in self.runCardDict
-            mglog.warning('Do not set beam energy in MG settings. The variables are ebeam1 and ebeam2. Will use your setting of '+str(self.runCardDict['beamenergy']))
-            beamEnergy = self.runCardDict['beamenergy'] #ensure consistency of beam energy
-            self.runCardDict.pop('beamenergy') # remove beam energy setting as we only want ebeam1 and ebeam2
-        if 'ebeam1' not in self.runCardDict or beamEnergy != self.runCardDict['ebeam1']: # if there is no setting 'ebeam1' in self.runCardDict 
-            self.runCardDict['ebeam1'] = beamEnergy
-        if 'ebeam2' not in self.runCardDict or beamEnergy != self.runCardDict['ebeam2']: #if there is no setting 'ebeam2' in self.runCardDict
-            self.runCardDict['ebeam2'] = beamEnergy
+            raise RuntimeError('Do not set beamenergy in the run card. Use runArgs instead.')
+        
+        if 'ebeam1' not in self.runCardDict or self.beamEnergy != self.runCardDict['ebeam1']: # if there is no setting 'ebeam1' in self.runCardDict 
+            self.runCardDict['ebeam1'] = self.beamEnergy
+        if 'ebeam2' not in self.runCardDict or self.beamEnergy != self.runCardDict['ebeam2']: #if there is no setting 'ebeam2' in self.runCardDict
+            self.runCardDict['ebeam2'] = self.beamEnergy
 
 
     def write_runCard(self, runArgs=None):
@@ -272,7 +308,6 @@ class MGControl:
         This function can get a fresh run card from the runCardDict object.
         Before writing the dictionary to the run card, we require to check a few things first
         """
-
 
         # Get info from runArgs
         self.add_runArgs(runArgs)
@@ -290,29 +325,58 @@ class MGControl:
                 # Build full path and make absolute
                 full_path = os.path.join(cfgdir, raw_name)
                 self.runCardDict['custom_fcts'] = os.path.abspath(full_path)
-                print(f"Using custom function(s), specified in custom_fcts with path: {self.runCardDict['custom_fcts']}")
+                mglog.info(f"Using custom function(s), specified in custom_fcts with path: {self.runCardDict['custom_fcts']}")
             else:
                 # For internal tests, where jobConfig is not set
                 self.runCardDict['custom_fcts'] = os.path.abspath(raw_name)
-                
+
         # to avoid writing over the old run card, we rename the old card
         runCard_old = self.process_dir+'/Cards/run_card.dat.old_to_be_deleted'
         os.rename(self.process_dir+'/Cards/run_card.dat', runCard_old)
 
-        #create anew run card in the same location as the old card
-        newCard = open(self.process_dir+'/Cards/run_card.dat', 'w')
-        
-        #write out each line of self.runCardDict to the newCard
-        for setting in self.runCardDict:
-            newCard.write( ' '+str(self.runCardDict[setting])+'   = '+str(setting)+'\n')
-            
+        listSettings = []
+
+        # Read in old run card, we want to copy over the comments
+        # Then create a new run card in the same location as the old card
+        with open(runCard_old) as oldCard, open(self.process_dir+'/Cards/run_card.dat', 'w') as newCard:
+            for line in iter(oldCard):
+                #if the line starts with a '#' (ie. is a comment) copy it straight over
+                if line.strip().startswith('#'):
+                    newCard.write(line)
+                else: #if not we want to grab the comment after the '!' as well as the associated command (before '!')
+                    command= line.split('!',1)[0]
+                    if len(line.split('!',1)) > 1:
+                        comment= line.split('!',1)[1]
+                    else:
+                        comment = '\n'
+                    if '=' in command:
+                        setting = command.split('=')[-1].strip()
+                        # Check if the setting is in the dictionary and then print with the comment and the updated value
+                        if setting in self.runCardDict:
+                            newCard.write( ' '+str(self.runCardDict[setting])+'   = '+str(setting)+' ! '+ comment)
+                            listSettings.append(str(setting))
+                        else:
+                            raise RuntimeError('Could not find '+str(setting)+' in the Run Card Dictionary!')
+                    else:
+                        newCard.write(line)
+            # Add a commented region
+            newCard.write("""#***********************************************************************
+# Any Additional settings can be added here                            *
+#***********************************************************************
+""")
+
+            #check that all settings have been writen
+            for setting in self.runCardDict:
+                if setting not in listSettings:
+                    newCard.write( ' '+str(self.runCardDict[setting])+'   = '+str(setting)+'\n')
+
         # Check whether mcatnlo_delta is applied to setup pythia8 path
         if 'mcatnlo_delta' in self.runCardDict:	    
             if self.runCardDict['mcatnlo_delta'] == 'True':
                 self.configCardDict['pythia8_path'] = os.getenv("PY8PATH")
-                    
-        # close files
-        newCard.close()
+                # TODO: this will require our writing out the config card again
+
+        # Tidy up after ourselves
         mglog.info('Finished writing to run card.')
         os.unlink(runCard_old) # delete old backup
             
@@ -346,24 +410,36 @@ class MGControl:
 
     def compare_runCardCasing(self):
         """This function checks that the casing in the run card dictionary is the same as the default run card.
-        It first performs a case-independent check to determine if the setting appears in the default run card.
-        It then performs a case-dependent check. If the casing does not match the default run card, the function will raise a run time error. 
+        It checks if the default setting appears, with the correct casing, in the updated card
+        If it isn't in the run card, if then checks if the default setting (in lower case) appears in the lowered (updated) card
+        Assuming that any inconsistencies have just lowered the casing of the setting, the function then attempts to resolve the inconsistency
         """
         # Put the run card aside for the moment
         temp_run_card = self.runCardDict
-        
+        # Make a list with all lower case settings
+        lower_card = [key.lower() for key in self.runCardDict]
+
         # Get the default run card to compare to
         self.getRunCardDict()
-        lower_card = {key.lower() for key in self.runCardDict}
-        for setting in temp_run_card:
-            # If the setting appears in the run card (case-independent)
-            if setting.lower() in lower_card:
-                # If the setting appears in the run card (case-dependent)
-                if setting in self.runCardDict:
-                    self.runCardDict = temp_run_card
-                else:
-                    self.runCardDict = temp_run_card
-                    raise RuntimeError(f'Setting collision because of capitalisation isssues! Check the casing of {setting} in your run card')
+
+        #check for all the default settings in the default run card
+        for default_setting in self.runCardDict:
+            #if the default setting appears in the updated run card (with the same casing), we skip
+            if default_setting in temp_run_card:
+                continue
+            elif default_setting.lower() in lower_card: # If the default setting isn't in the updated run card but is in the lower case dictionary
+                mglog.warning(f"The casing in the run card seems to be wrong for {default_setting}. We will try fix this now.")
+
+                try: #want to try fixing this so we will assume that the settings has accidently been made lower-case
+                    temp_run_card[default_setting] = temp_run_card[default_setting.lower()]
+                    temp_run_card.pop(default_setting.lower())
+                except KeyError: #if that doesn't work we raise an error
+                    self.runCardDict = temp_run_card #(just to make it easier to find the updated run card
+                    raise RuntimeError("Run Card Dictionary casing is inconsistent")
+            else:
+                continue
+        # finally, lets put the run card back
+        self.runCardDict = temp_run_card
         mglog.info('Run card casing looks good!')
                 
     def run_card_consistency_check(self):
@@ -374,7 +450,7 @@ class MGControl:
         
         # We should always use event_norm = average [AGENE-1725] otherwise Pythia cross sections are wrong
         # Modification: average or bias is ok; sum is incorrect. Change the test to set sum to average
-        if checkSetting('event_norm','sum',self.runCardDict):
+        if self.runCardDict.get('event_norm',None) =='sum':
             self.runCardDict['event_norm'] = 'average'
             mglog.warning("setting event_norm to average, there is basically no use case where event_norm=sum is a good idea")
 
@@ -403,7 +479,7 @@ class MGControl:
 
         # Check pdf and systematics
         mglog.info('Checking PDF and systematics settings')
-        if not base_fragment_setup_check(MADGRAPH_PDFSETTING,self.runCardDict,self.isNLO): #if the base fragment has not been setup
+        if not self.base_fragment_setup_check(MADGRAPH_PDFSETTING,self.runCardDict,self.isNLO): #if the base fragment has not been setup
             # still need to set pdf and systematics
             syst_settings = get_pdf_and_systematic_settings(MADGRAPH_PDFSETTING,self.isNLO) # get the pdf and systemetatic settings as a dictionary
             self.runCardDict.update(syst_settings) # update the settings in self.runCardDict
@@ -506,4 +582,46 @@ class MGControl:
                     self.runCardDict.update( run_card_updates )
                     modify_param_card(process_dir=self.process_dir, params={'MASS': {'5': '0.000000e+00'}})
 
-            mglog.info('Finished checking run card - All OK!')
+        # Check scale consistency
+        if '91.188' not in self.runCardDict.get('scale','91.188') and self.runCardDict.get('fixed_ren_scale','f').lower() in ['f','false']:
+            mglog.error('Seems you set "scale" in the run card without setting "fixed_ren_scale" to True. Not sure what to do here, throwing an error.')
+            raise ValueError("Renormalization scale setting incorrect")
+        if ('91.188' not in self.runCardDict.get('dsqrt_q2fact1','91.188') or '91.188' not in self.runCardDict.get('dsqrt_q2fact2','91.188')) \
+           and self.runCardDict.get('fixed_fac_scale','f').lower() in ['f','false']:
+            mglog.error('Seems you set "dsqrt_q2fact1" or "dsqrt_q2fact2" in the run card without setting "fixed_fac_scale" to True. Not sure what to do here, throwing an error.')
+            raise ValueError("Factorization scale setting incorrect")
+
+        mglog.info('Finished checking run card - All OK!')
+
+
+    #==================================================================================
+    # check whether a configuration is in agreement with base fragment
+    # true if nothing needs to be done
+    # false if still needs setup
+    # error if inconsistent config
+    def base_fragment_setup_check(self,the_base_fragment,extras,isNLO):
+        # no include: allow it (with warning), as long as lhapdf is used
+        # if not (e.g. because no choice was made and the internal pdf ise used): error
+        if the_base_fragment is None:
+            mglog.warning('!!! No pdf base fragment was included in your job options. PDFs should be set with an include file. You might be unable to follow the PDF4LHC uncertainty prescription. Let\'s hope you know what you doing !!!')
+            if not extras.get('pdlabel', None) == 'lhapdf'  or 'lhaid' not in extras:
+                mglog.warning('!!! No pdf base fragment was included in your job options and you did not specify a LHAPDF yourself -- in the future, this will cause an error !!!')
+                #TODO: in the future this should be an error
+                #raise RuntimeError('No pdf base fragment was included in your job options and you did not specify a LHAPDF yourself')
+            return True
+        else:
+            # if setting is already exactly as it should be -- great!
+            correct_settings=get_pdf_and_systematic_settings(the_base_fragment,isNLO)
+        
+            allgood=True
+            for s in correct_settings:
+                if s is None and s in extras:
+                    allgood=False
+                    break
+                if s not in extras or extras[s]!=correct_settings[s]:
+                    allgood=False
+                    break
+            if allgood:
+                return True
+        # no error but also nothing set
+        return False

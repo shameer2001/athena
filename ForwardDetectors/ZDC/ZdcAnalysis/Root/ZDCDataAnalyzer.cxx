@@ -1,22 +1,24 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #include <ZdcAnalysis/ZDCDataAnalyzer.h>
 #include <ZdcAnalysis/ZDCPulseAnalyzer.h>
 
 #include <utility>
+#include <format>
 
 #include "CxxUtils/trapping_fp.h"
 
 
 const ZDCJSONConfig::JSONParamList ZDCDataAnalyzer::JSONConfigParams = {
   {"moduleEnabled", {JSON::value_t::array, 4, true, false}},
-  {"iterativeCalibCorr", {JSON::value_t::array, 4, true, false}}
+  {"iterativeCalibCorr", {JSON::value_t::array, 4, true, false}},
+  {"delayedOrder", {JSON::value_t::array, 4, true, false}}
 };
 
 
-ZDCDataAnalyzer::ZDCDataAnalyzer(ZDCMsg::MessageFunctionPtr msgFunc_p, int nSample, float deltaTSample, size_t preSampleIdx, std::string fitFunction,
+ZDCDataAnalyzer::ZDCDataAnalyzer(ZDCMsg::MessageFunctionPtr msgFunc_p, int nSample, float deltaTSample, size_t preSampleIdx, const std::string & fitFunction,
                                  const ZDCModuleIntArray& peak2ndDerivMinSamples,
                                  const ZDCModuleFloatArray& peak2ndDerivMinThresholdsHG,
                                  const ZDCModuleFloatArray& peak2ndDerivMinThresholdsLG,
@@ -54,6 +56,7 @@ ZDCDataAnalyzer::ZDCDataAnalyzer(ZDCMsg::MessageFunctionPtr msgFunc_p, int nSamp
   for (size_t side : {0, 1}) {
     for (size_t module : {0, 1, 2, 3}) {
       std::string moduleTag= "_s" + std::to_string(side) + "_m" +std::to_string(module);
+
       m_moduleAnalyzers[side][module] = make_unique<ZDCPulseAnalyzer>(m_msgFunc_p, std::move(moduleTag), nSample, deltaTSample, preSampleIdx,
 								      m_pedestals[side][module], fitFunction,
 								      peak2ndDerivMinSamples[side][module],
@@ -102,8 +105,9 @@ ZDCDataAnalyzer::ZDCDataAnalyzer(ZDCMsg::MessageFunctionPtr msgFunc_p, const JSO
 
     // Now extract information from ZDCDataAnalyzer-specific configuration
     //
-    JSON sideConfig = m_pulseAnalyzerConfig->getChannelConfig(side, 0);
+    JSON sideConfig = m_dataAnalyzerConfig->getChannelConfig(side, 0);
     JSON modEnable = sideConfig["moduleEnabled"];
+    JSON delayedOrder = sideConfig["delayedOrder"];
     if (!modEnable.is_null()) {
       if (modEnable.size() != 4) {
 	(*m_msgFunc_p)(ZDCMsg::Fatal, "Error parsing ZDCDataAnalyzer JSON config, incorrect size of moduleEnabled");
@@ -114,7 +118,32 @@ ZDCDataAnalyzer::ZDCDataAnalyzer(ZDCMsg::MessageFunctionPtr msgFunc_p, const JSO
 	m_moduleEnabled[side][module] = modEnable[module];
       }
     }
+    if (!delayedOrder.is_null()) {
+    if (delayedOrder.size() != 4) {
+	(*m_msgFunc_p)(ZDCMsg::Fatal, "Error parsing ZDCDataAnalyzer JSON config, incorrect size of delayedOrder");
+	return;
+      }
+      
+      for (size_t module : {0, 1, 2, 3}) {
+	  m_delayedOrder[side][module] = delayedOrder[module];
+      }
+    }
   }
+
+  for (size_t side : {0, 1}) {
+    for (size_t module : {0, 1, 2, 3}) {
+
+      (*m_msgFunc_p)(
+          ZDCMsg::Info,
+          "Setting up ZDCPulseAnalyzer for side " + std::to_string(side) +
+              ", module " + std::to_string(module) +
+              ", enabled = " + std::to_string(m_moduleEnabled[side][module]) +
+              ", delayedOrder = " +
+              std::to_string(m_delayedOrder[side][module]));
+    }
+  }
+
+  
 
   // Extract the JSON object for the pulse analyzer(s)
   //
@@ -148,7 +177,7 @@ ZDCDataAnalyzer::ZDCDataAnalyzer(ZDCMsg::MessageFunctionPtr msgFunc_p, const JSO
       std::ostringstream ostr;
       ostr << "JSON configuration for ZDC pulse analyyzer for side " << std::to_string(side)
 	   << ", module " <<  std::to_string(module) << "\n" <<  moduleConfig.dump(2);
-      (*m_msgFunc_p)(ZDCMsg::Verbose, ostr.str().c_str());
+      (*m_msgFunc_p)(ZDCMsg::Verbose, ostr.str());
 
       // Construct the ZDCPulseAnalyzer object
       //
@@ -220,6 +249,16 @@ bool ZDCDataAnalyzer::disableModule(size_t side, size_t module)
     return false;
   }
 }
+
+void ZDCDataAnalyzer::saveFitFunc(bool save)
+{
+  for (size_t side : {0, 1}) {
+    for (size_t module : {0, 1, 2, 3}) {
+      m_moduleAnalyzers[side][module]->saveFitFunc(save);
+    }
+  }
+}
+
 
 void ZDCDataAnalyzer::enableDelayed(float deltaT, const ZDCModuleFloatArray& undelayedDelayedPedestalDiff)
 {
@@ -370,6 +409,16 @@ void ZDCDataAnalyzer::SetNoiseSigmas(const ZDCModuleFloatArray& noiseSigmasHG, c
   }
 }
 
+void ZDCDataAnalyzer::setPerSampleNoiseSigmas(const std::array<std::array<std::vector<float>,4>,2>& sampleNoiseVecsHG,
+					      const std::array<std::array<std::vector<float>,4>,2>& sampleNoiseVecsLG)
+{
+  for (size_t side : {0, 1}) {
+    for (size_t module : {0, 1, 2, 3}) {
+      m_moduleAnalyzers[side][module]->setPerSampleNoiseSigmas(sampleNoiseVecsHG[side][module], sampleNoiseVecsLG[side][module]);
+    }
+  }
+}
+
 void ZDCDataAnalyzer::SetModuleAmpFractionLG(const ZDCDataAnalyzer::ZDCModuleFloatArray& moduleAmpFractionLG) {
   for (size_t side : {0, 1}) {
     for (size_t module : {0, 1, 2, 3}) {
@@ -422,6 +471,42 @@ void ZDCDataAnalyzer::SetCutValues(const ZDCModuleFloatArray& chisqDivAmpCutHG, 
   }
 }
 
+void ZDCDataAnalyzer::SetTimeCuts(const ZDCModuleFloatArray& deltaT0MinHG, const ZDCModuleFloatArray& deltaT0MaxHG,
+				  const ZDCModuleFloatArray& deltaT0MinLG, const ZDCModuleFloatArray& deltaT0MaxLG)
+{
+  for (size_t side : {0, 1}) {
+    for (size_t module : {0, 1, 2, 3}) {
+      m_moduleAnalyzers[side][module]->SetTimeCuts(deltaT0MinHG[side][module], deltaT0MaxHG[side][module],
+						   deltaT0MinLG[side][module], deltaT0MaxLG[side][module]);
+    }
+  }
+}
+
+void ZDCDataAnalyzer::SetChisqCuts(const ZDCModuleFloatArray& chisqDivAmpCutHG, const ZDCModuleFloatArray& chisqDivAmpScaleHG,
+				   const ZDCModuleFloatArray& chisqDivAmpOffsetHG, const ZDCModuleFloatArray& chisqDivAmpPowerHG,
+				   const ZDCModuleFloatArray& chisqDivAmpCutLG, const ZDCModuleFloatArray& chisqDivAmpScaleLG,
+				   const ZDCModuleFloatArray& chisqDivAmpOffsetLG, const ZDCModuleFloatArray& chisqDivAmpPowerLG)
+{
+  for (size_t side : {0, 1}) {
+    for (size_t module : {0, 1, 2, 3}) {
+      m_moduleAnalyzers[side][module]->SetChisqCuts(chisqDivAmpCutHG[side][module], chisqDivAmpScaleHG[side][module],
+						    chisqDivAmpOffsetHG[side][module], chisqDivAmpPowerHG[side][module],
+						    chisqDivAmpCutLG[side][module], chisqDivAmpScaleLG[side][module],
+						    chisqDivAmpOffsetLG[side][module], chisqDivAmpPowerLG[side][module]);
+    }
+  }
+}
+
+void ZDCDataAnalyzer::enablePostPulseCheck(unsigned int postPulseSampleDelta, float postPulseDerivMinSig,
+					       float postPulseAbsDer2ndMinSig, float minMainDer2ndRatio)
+{
+  for (size_t side : {0, 1}) {
+    for (size_t module : {0, 1, 2, 3}) {
+      m_moduleAnalyzers[side][module]->enablePostPulseCheck(postPulseSampleDelta, postPulseDerivMinSig, postPulseAbsDer2ndMinSig, minMainDer2ndRatio);
+    }
+  }
+}
+
 void ZDCDataAnalyzer::SetTimingCorrParams(ZDCPulseAnalyzer::TimingCorrMode mode, float refADC, float refScale,
 					  const std::array<std::array<std::vector<float>, 4>, 2>& HGParamArr,
 					  const std::array<std::array<std::vector<float>, 4>, 2>& LGParamArr)
@@ -448,16 +533,13 @@ void ZDCDataAnalyzer::SetNonlinCorrParams(float refADC, float refScale,
   }
 }
 
-void ZDCDataAnalyzer::SetNLcalibParams(std::array< std::array< std::array<float,6>, 3>, 2>& nlcalibParams)
+void ZDCDataAnalyzer::SetNLcalibParams(std::array< std::array< std::vector<float>, 3>, 2>& nlcalibParams)
 {
   for (size_t side: {0,1})
     {
       for (size_t module: {0,1,2})
 	{
-	  for (size_t val: {0,1,2,3,4,5})
-	    {
-	      m_NLcalibFactors[side][module][val] = nlcalibParams[side][module][val];
-	    }
+	  m_NLcalibFactors[side][module] = nlcalibParams[side][module];
 	}
     }
   m_haveNLcalib = true;
@@ -502,17 +584,6 @@ void ZDCDataAnalyzer::enableTimeSigCut(bool AND, float sigCut, const std::string
 void ZDCDataAnalyzer::StartEvent(int lumiBlock)
 {
   (*m_msgFunc_p)(ZDCMsg::Verbose, ("Starting new event, event index = " + std::to_string(m_eventCount)));
-
-  // By default we perform quiet pulse fits
-  //
-  /*
-  if ((*m_msgFunc_p)(ZDCMsg::Verbose, "")) {
-    invokeAll([](ZDCPulseAnalyzer* pa){pa->setQuietFits();});
-  }
-  else {
-    invokeAll([](ZDCPulseAnalyzer* pa){pa->setQuietFits();});
-  }
-  */
   
   //  See if we have to load up new calibrations
   //
@@ -771,6 +842,10 @@ void ZDCDataAnalyzer::DoNLcalibModuleSum()
   
   for (int iside:{0,1})
     {
+      // If the module mask is empty for this side, there's nothing to do
+      //
+      if ((m_moduleMask>>(4*iside)&0xf) == 0) continue;
+      
       if (m_calibModuleSum[iside]>0.)
 	{
 	  float fEM = m_calibAmplitude[iside][0] / m_calibModuleSum[iside];
@@ -796,9 +871,12 @@ void ZDCDataAnalyzer::DoNLcalibModuleSum()
 	      Had2CorrFact += std::pow(fHad2 - m_NLcalibFactors[iside][2][0],i)*m_NLcalibFactors[iside][2][i+1];
 	    }
 
-	  std::ostringstream ostr;
-	  ostr << "ZDCDataAnalyzer: " << m_calibModuleSum[iside] << " " << EMCorrFact << " " << Had1CorrFact << " " << Had2CorrFact << std::endl;
-	  (*m_msgFunc_p)(ZDCMsg::Debug,ostr.str().c_str());
+	  const std::string &dbgmsg = std::format("ZDCDataAnalyzer: {} {} {} {}\n",m_calibModuleSum[iside], EMCorrFact, Had1CorrFact, Had2CorrFact);
+	  (*m_msgFunc_p)(ZDCMsg::Debug, dbgmsg);
+	  if ((EMCorrFact == 0.) or (Had1CorrFact == 0.) or (Had2CorrFact == 0.))[[unlikely]]{
+	    (*m_msgFunc_p)(ZDCMsg::Error,"ZDCDataAnalyzer::DoNLcalibModuleSum:  Denominator is zero");
+	    return;
+	  }
 	  
 	  float ECorrEM = m_calibModuleSum[iside]/EMCorrFact;
 	  float ECorrEMHad1 = ECorrEM/Had1CorrFact;

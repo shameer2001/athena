@@ -9,7 +9,7 @@
 
 from TrigEDMConfig.TriggerEDMRun1 import TriggerL2List,TriggerEFList,TriggerResultsRun1List
 from TrigEDMConfig.TriggerEDMRun2 import TriggerResultsList,TriggerLvl1List,TriggerIDTruth,TriggerHLTList,EDMDetails,EDMLibraries,TriggerL2EvolutionList,TriggerEFEvolutionList
-from TrigEDMConfig.TriggerEDMRun3 import TriggerHLTListRun3,varToRemoveFromAODSLIM,EDMDetailsRun3,getSafeEDMInsertPosition
+from TrigEDMConfig.TriggerEDMRun3 import TriggerHLTListRun3,varToRemoveFromAODSLIM,EDMDetailsRun3,getSafeEDMInsertPosition,getRun3LowMuEDM
 from TrigEDMConfig.TriggerEDMRun4 import TriggerHLTListRun4
 from TrigEDMConfig.TriggerEDMDefs import allowTruncation
 from CLIDComps.clidGenerator import clidGenerator
@@ -34,7 +34,7 @@ from TrigEDMConfig import DataScoutingInfo
 AllowedOutputFormats.extend(DataScoutingInfo.getAllDataScoutingIdentifiers())
 
 _allowedEDMPrefixes = ['HLT_', 'L1_', 'LVL1']
-def recordable( arg, runVersion=3 ):
+def recordable(arg):
     """
     Verify that the name is in the list of recorded objects and conform to the name convention
 
@@ -62,13 +62,13 @@ def recordable( arg, runVersion=3 ):
         if "Aux" in name and not name[-1] != ".":
             raise RuntimeError( f"The collection name {name} is Aux but the name does not end with the '.'" )
 
-    if runVersion >= 3:
-        for entry in TriggerHLTListRun3:
-            if entry[0].split( "#" )[1] == name:
-                return arg
-        msg = "The collection name {0} is not declared to be stored by HLT. Add it to TriggerEDMRun3.py".format( name )
-        log.error("ERROR in recordable() - see following stack trace.")
-        raise RuntimeError( msg )
+    #TODO Remove TriggerHLTListRun3 once full Trigger EDM Run 4 list defined.
+    for entry in TriggerHLTListRun3 + TriggerHLTListRun4:
+        if entry[0].split( "#" )[1] == name:
+            return arg
+    msg = "The collection name {0} is not declared to be stored by HLT. Add it to TriggerEDMRun4.py".format( name )
+    log.error("ERROR in recordable() - see following stack trace.")
+    raise RuntimeError( msg )
 
 def _addExtraCollectionsToEDMList(edmList, extraList):
     """
@@ -135,6 +135,10 @@ def getRawTriggerEDMList(flags, runVersion=-1):
 
     if runVersion == 3:
         edmListCopy = TriggerHLTListRun3.copy()
+        if flags and flags.Trigger.addRun3LowMuEDM:
+            LowMuEDM = getRun3LowMuEDM(flags)
+            log.info( "Adding low mu collections to EDM %i: %s", runVersion, str(LowMuEDM))
+            _addExtraCollectionsToEDMList(edmListCopy, LowMuEDM)
     elif runVersion == 4:
         edm4ListCopy = TriggerHLTListRun4.copy()
         edm3ListCopy = TriggerHLTListRun3.copy()
@@ -150,8 +154,6 @@ def getRawTriggerEDMList(flags, runVersion=-1):
         lenPostMerge = len(edm4ListCopy)
         edmListCopy = edm4ListCopy
         log.info(f"Added TriggerHLTListRun4 to TriggerHLTListRun3. EDM entries {lenPreMerge} -> {lenPostMerge}")
-        if testEDMList(edmListCopy, error_on_edmdetails=False):
-            log.error("edmList contains inconsistencies!")
     else:
         errMsg="ERROR the getRawTriggerEDMList function supports runs 3 and 4."
         log.error(errMsg)

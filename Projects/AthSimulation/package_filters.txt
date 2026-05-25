@@ -50,7 +50,6 @@
 + Control/Navigation
 + Control/PerformanceMonitoring/PerfMonComps
 + Control/PerformanceMonitoring/PerfMonKernel
-+ Control/PyKernel
 + Control/RngComps
 + Control/RootUtils
 + Control/SGComps
@@ -61,7 +60,6 @@
 + Control/xAODRootAccess
 + Control/xAODRootAccessInterfaces
 + Database/APR/CollectionSvc
-+ Database/APR/POOLCore
 + Database/APR/PersistencySvc
 + Database/APR/RootCollection
 + Database/APR/RootStorageSvc
@@ -164,7 +162,6 @@
 + Generators/McEventSelector
 + Generators/TruthUtils
 + HighGranularityTimingDetector/HGTD_Config
-+ HighGranularityTimingDetector/HGTD_DetDescr/HGTD_GeoModel
 + HighGranularityTimingDetector/HGTD_DetDescr/HGTD_GeoModelXml
 + HighGranularityTimingDetector/HGTD_DetDescr/HGTD_Identifier
 + HighGranularityTimingDetector/HGTD_DetDescr/HGTD_ReadoutGeometry

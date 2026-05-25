@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2017 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 /********************************************************************
@@ -13,10 +13,9 @@ CREATED:  18th Aug, 2005
 ********************************************************************/
 
 //Athena Headers
-#include "eflowRec/eflowCaloRegions.h"
-#include "eflowRec/eflowEEtaBinnedParameters.h"
-#include "eflowRec/eflowFirstIntParameters.h"
-#include <iostream>
+#include "eflowCaloRegions.h"
+#include "eflowEEtaBinnedParameters.h"
+#include "eflowFirstIntParameters.h"
 
 const int eflowFirstIntParameters::m_nShapeParams = 4;
 

@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2023 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 /*
@@ -9,9 +9,9 @@
  *      Author: tlodd
  */
 
-#include "eflowRec/eflowRecCluster.h"
-#include "eflowRec/eflowRecTrack.h"
-#include "eflowRec/eflowTrackClusterLink.h"
+#include "eflowRecCluster.h"
+#include "eflowRecTrack.h"
+#include "eflowTrackClusterLink.h"
 #include "xAODCaloEvent/CaloClusterKineHelper.h"
 
 eflowRecCluster::eflowRecCluster(const ElementLink<xAOD::CaloClusterContainer>& clusElementLink, xAOD::CaloClusterContainer& newClusContainer) :
@@ -59,9 +59,9 @@ bool eflowRecCluster::isEOverPFail(bool consistencySigmaCut, bool useGoldenMode)
     return false;
   }
 
-  double sigma = sqrt(getVarianceOfSumExpectedEnergy());
+  double sigma = std::sqrt(getVarianceOfSumExpectedEnergy());
 
-  bool result = useGoldenMode ? fabs(clusterEnergy - expectedEnergy) > consistencySigmaCut*sigma
+  bool result = useGoldenMode ? std::fabs(clusterEnergy - expectedEnergy) > consistencySigmaCut*sigma
                               : clusterEnergy < expectedEnergy - consistencySigmaCut*sigma;
   return result;
 }

@@ -6,6 +6,7 @@
 
 #include "MuonPatternEvent/Segment.h"
 #include "xAODMuon/MuonSegment.h"
+#include "xAODTracking/TrackParticle.h"
 
 namespace MuonR4{
     /** @brief Helper function to navigate from the xAOD::MuonSegment to the MuonR4::Segment.
@@ -22,7 +23,6 @@ namespace MuonR4{
      *         segment is in the first BMS eta station on the A-side in sector 12
      *  @param seg: Reference to the segment from which the id should be printed */
     std::string printID(const xAOD::MuonSegment& seg);
-
     /** @brief Returns the number of associated Uncalibrated measurements
      *  @param segment: Reference to the segment of interest */
     std::size_t nMeasurements(const xAOD::MuonSegment& segment);
@@ -36,6 +36,16 @@ namespace MuonR4{
      *  @param n: Index of the measurement to retrieve */
     bool isOutlierMeasurement(const xAOD::MuonSegment& segment,
                               const std::size_t n);
+    
+    /** @brief Returns the identifier of the volume in which the surface is embedded
+     *  @param surface: Reference to the surface of interest */
+    Acts::GeometryIdentifier volumeId(const Acts::Surface& surface);
+    /** @brief Auxiliary class to sort the particles by momentum
+     *         First sorting is by pt, then eta and finally by phi */
+    struct ParticleSorter{
+        bool operator()(const xAOD::IParticle* a,
+                        const xAOD::IParticle* b) const;
+    }; 
 
 }
 

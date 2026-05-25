@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 from AthenaConfiguration.ComponentAccumulator import ComponentAccumulator
 from AthenaConfiguration.ComponentFactory import CompFactory
 
@@ -6,7 +6,16 @@ def MuonBlueprintNodeBuilderCfg(flags, name = "MuonBlueprintNodeBuilder", **kwar
     result = ComponentAccumulator()
     from MuonGeoModelR4.MuonGeoModelConfig import MuonGeoModelCfg
     result.merge(MuonGeoModelCfg(flags))
+
+    kwargs.setdefault("AssignActiveMaterial", flags.Muon.trackGeometryActiveMaterial)
+    kwargs.setdefault("BuildPassiveVolumes", flags.Muon.trackGeometryPassiveMaterial)
     the_tool = CompFactory.ActsTrk.MuonBlueprintNodeBuilder(name, **kwargs)
     result.setPrivateTools(the_tool)
     return result
 
+def MuonMaterialDecoratorToolCfg(flags, name = "MuonMaterialDecoratorTool", **kwargs):    
+    result = ComponentAccumulator()
+    kwargs.setdefault('MuonMaterialDbFile', flags.Muon.trackGeometryMaterialMap)
+    the_tool = CompFactory.MuonGMR4.MuonMaterialDecoratorTool(name, **kwargs)
+    result.setPrivateTools(the_tool)
+    return result

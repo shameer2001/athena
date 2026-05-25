@@ -1,114 +1,122 @@
 ActsLegacyPixelClusterizationAlg                                  INFO Clusterization statistics
 |----------|------------|
-| RDOs     |    3423993 |
-| Clusters |    1165578 |
+| RDOs     |    3442033 |
+| Clusters |    1164869 |
 |----------|------------|
 ActsLegacyStripClusterizationAlg                                  INFO Clusterization statistics
 |----------|------------|
-| RDOs     |    1345365 |
-| Clusters |    1081478 |
+| RDOs     |    4642935 |
+| Clusters |    1116636 |
 |----------|------------|
 ActsLegacyPixelClusterPreparationAlg                              INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1165578 |
-| Outputs |    1165578 |
+| Inputs  |    1164869 |
+| Outputs |    1164869 |
 |---------|------------|
 ActsLegacyStripClusterPreparationAlg                              INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1081478 |
-| Outputs |    1081478 |
+| Inputs  |    1116636 |
+| Outputs |    1116636 |
 |---------|------------|
+ActsLegacyPLRClusterizationAlg                                    INFO Clusterization statistics
+|----------|------------|
+| RDOs     |      43518 |
+| Clusters |       4739 |
+|----------|------------|
 ActsLegacyPixelSpacePointFormationAlg                             INFO Space Point Formation statistics
 |--------------|------------|
-| Clusters     |    1165578 |
-| Space Points |    1165578 |
+| Clusters     |    1164869 |
+| Space Points |    1164869 |
 |--------------|------------|
 ActsLegacyStripSpacePointFormationAlg                             INFO Space Point Formation statistics
 |----------------------|------------|
-| Clusters             |    1081478 |
-| Space Points         |     325456 |
-| Overlap Space Points |     101370 |
+| Clusters             |    1116636 |
+| Space Points         |     327706 |
+| Overlap Space Points |     106134 |
 |----------------------|------------|
 ActsLegacyPixelSpacePointPreparationAlg                           INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1165578 |
-| Outputs |    1165578 |
+| Inputs  |    1164869 |
+| Outputs |    1164869 |
 |---------|------------|
 ActsLegacyStripSpacePointPreparationAlg                           INFO Data Prep statistics
 |---------|------------|
-| Inputs  |     325456 |
-| Outputs |     325456 |
+| Inputs  |     327706 |
+| Outputs |     327706 |
 |---------|------------|
 ActsLegacyStripOverlapSpacePointPreparationAlg                    INFO Data Prep statistics
 |---------|------------|
-| Inputs  |     101370 |
-| Outputs |     101370 |
+| Inputs  |     106134 |
+| Outputs |     106134 |
 |---------|------------|
 ActsLegacyPixelSeedingAlg                                         INFO Seed statistics
 |-------------|------------|
-| Spacepoints |    1165578 |
-| Seeds       |     123717 |
+| Spacepoints |    1164869 |
+| Seeds       |     116751 |
 |-------------|------------|
 ActsLegacyStripSeedingAlg                                         INFO Seed statistics
 |-------------|------------|
-| Spacepoints |     426826 |
-| Seeds       |      25845 |
+| Spacepoints |     433840 |
+| Seeds       |      24676 |
 |-------------|------------|
 ActsLegacyTrackFindingAlg                                         INFO statistics
 |-----------------------------------|------------|------------|------------|
 |                           All eta | PPP        | SSS        | ALL        |
 |-----------------------------------|------------|------------|------------|
-| Input seeds                       |     123717 |      25845 |     149562 |
+| Input seeds                       |     116751 |      24676 |     141427 |
 | No track parameters               |          0 |          0 |          0 |
-| Used   seeds                      |      71361 |      13574 |      84935 |
-| Cannot find track                 |      57857 |      10422 |      68279 |
-| Duplicate seeds                   |      52356 |      10186 |      62542 |
-| Initial param estimation failed   |          0 |       2085 |       2085 |
-| CKF tracks                        |      13504 |       3152 |      16656 |
+| Used   seeds                      |      65597 |      13176 |      78773 |
+| Cannot find track                 |      52452 |       8207 |      60659 |
+| Duplicate seeds                   |      51154 |      10755 |      61909 |
+| Initial param estimation failed   |          0 |        745 |        745 |
+| CKF tracks                        |      13145 |       4969 |      18114 |
 | Rejected refined parameters       |          0 |          0 |          0 |
-| selected tracks                   |      10019 |        499 |      10518 |
-| Stopped tracks reaching max holes |      56034 |      10005 |      66039 |
+| selected tracks                   |       9810 |       1234 |      11044 |
+| Stopped tracks reaching max holes |      50716 |       7140 |      57856 |
 | Seeds with more than one branch   |          0 |          0 |          0 |
-| Tracks failing second CKF         |          1 |        161 |        162 |
-| Stopped tracks below pT cut       |       1823 |        417 |       2240 |
+| Tracks failing second CKF         |          5 |         61 |         66 |
+| Stopped tracks below pT cut       |       1736 |       1067 |       2803 |
 | Stopped tracks above max eta      |          0 |          0 |          0 |
-| Total shared hits                 |       8970 |      10994 |      19964 |
-| Total forced measurements         |     214083 |      81444 |     295527 |
+| Total shared hits                 |      10107 |      25891 |      35998 |
+| Total forced measurements         |     196791 |      79056 |     275847 |
+| resolved tracks                   |          0 |          0 |          0 |
 |-----------------------------------|------------|------------|------------|
 ActsLegacyTrackFindingAlg                                         INFO Ratios
 |-------------------------------------------|------------|------------|------------|
 |                                           | PPP        | SSS        | ALL        |
 |-------------------------------------------|------------|------------|------------|
-| failed / seeds                            |   0.467656 |   0.483923 |   0.470467 |
-| duplication / seeds                       |   0.423192 |   0.394119 |   0.418168 |
+| failed / seeds                            |   0.449264 |   0.362782 |   0.434175 |
+| duplication / seeds                       |   0.438146 |   0.435849 |   0.437745 |
 | Rejected refined params / seeds           |          0 |          0 |          0 |
-| selected / CKF tracks                     |   0.741928 |   0.158312 |   0.631484 |
-| selected tracks / used seeds              |   0.140399 |  0.0367615 |   0.123836 |
+| selected / CKF tracks                     |   0.746291 |    0.24834 |   0.609694 |
+| selected tracks / used seeds              |    0.14955 |  0.0936551 |     0.1402 |
+| resolved / selected tracks                |          0 |          0 |          0 |
+| resolved tracks / used seeds              |          0 |          0 |          0 |
 | branched tracks / used seeds              |          0 |          0 |          0 |
-| no 2nd CKF / CKF tracks                   | 7.40521e-05 |  0.0510787 | 0.00972622 |
-| shared hits / CKF tracks                  |   0.664248 |    3.48794 |    1.19861 |
-| forced measurements / used seeds          |          3 |          6 |    3.47945 |
+| no 2nd CKF / CKF tracks                   | 0.000380373 |  0.0122761 | 0.00364359 |
+| shared hits / CKF tracks                  |   0.768885 |    5.21051 |     1.9873 |
+| forced measurements / used seeds          |          3 |          6 |     3.5018 |
 |-------------------------------------------|------------|------------|------------|
-| selected / CKF tracks            0.0- 0.5 |   0.857547 |  0.0737705 |    0.71089 |
-|                                  0.5- 1.0 |   0.872852 |   0.134375 |   0.713612 |
-|                                  1.0- 1.5 |   0.741306 |   0.223969 |   0.585308 |
-|                                  1.5- 2.0 |   0.543972 |   0.161236 |   0.386754 |
-|                                  2.0- 2.5 |   0.782081 |   0.148695 |   0.568365 |
-|                                  2.5- 3.0 |   0.579496 |          0 |   0.579288 |
-|                                  3.0- 3.5 |   0.778302 |          0 |   0.778302 |
-|                                  3.5-+inf |   0.934385 |          0 |   0.934385 |
+| selected tracks / used seeds     0.0- 0.5 |   0.215358 |   0.143817 |   0.204133 |
+|                                  0.5- 1.0 |   0.152785 |   0.162017 |    0.15405 |
+|                                  1.0- 1.5 |  0.0684247 |   0.253852 |  0.0862482 |
+|                                  1.5- 2.0 |  0.0573865 |  0.0622141 |  0.0589135 |
+|                                  2.0- 2.5 |   0.140823 |  0.0619718 |   0.123424 |
+|                                  2.5- 3.0 |   0.174031 |          0 |   0.174012 |
+|                                  3.0- 3.5 |   0.267563 |          0 |   0.267563 |
+|                                  3.5-+inf |   0.622436 |          0 |   0.622436 |
 |-------------------------------------------|------------|------------|------------|
 ActsLegacyAmbiguityResolutionAlg                                  INFO Ambiguity Resolution statistics
 |-------------------|------------|
-| Input tracks      |      10518 |
-| Resolved tracks   |       9699 |
-| Total shared hits |        289 |
+| Input tracks      |      11044 |
+| Resolved tracks   |       9542 |
+| Total shared hits |        270 |
 |-------------------|------------|
 ActsLegacyPrdAssociationAlg                                       INFO Prd Map statistics
 |-----------------------|------------|
-| N. Tracks             |       9699 |
-| N. Pixel Measurements |     103645 |
-| N. Strip Measurements |      38101 |
+| N. Tracks             |       9542 |
+| N. Pixel Measurements |     102471 |
+| N. Strip Measurements |      37790 |
 | N. Hgtd Measurements  |          0 |
 |-----------------------|------------|
 ActsConversionPixelClusterizationAlg                              INFO Clusterization statistics
@@ -123,66 +131,69 @@ ActsConversionStripClusterizationAlg                              INFO Clusteriz
 |----------|------------|
 ActsConversionPixelClusterPreparationAlg                          INFO Data Prep statistics
 |---------|------------|
-| Inputs  |      30471 |
-| Outputs |      27179 |
+| Inputs  |      31403 |
+| Outputs |      27798 |
 |---------|------------|
 ActsConversionStripClusterPreparationAlg                          INFO Data Prep statistics
 |---------|------------|
-| Inputs  |      16420 |
-| Outputs |      15572 |
+| Inputs  |      18059 |
+| Outputs |      17318 |
 |---------|------------|
 ActsConversionStripSpacePointFormationAlg                         INFO Space Point Formation statistics
 |----------------------|------------|
-| Clusters             |      15572 |
+| Clusters             |      17318 |
 | Space Points         |          0 |
 | Overlap Space Points |          0 |
 |----------------------|------------|
 ActsConversionStripSpacePointPreparationAlg                       INFO Data Prep statistics
 |---------|------------|
-| Inputs  |       4983 |
-| Outputs |       4522 |
+| Inputs  |       5113 |
+| Outputs |       4735 |
 |---------|------------|
 ActsConversionStripSeedingAlg                                     INFO Seed statistics
 |-------------|------------|
-| Spacepoints |       4522 |
-| Seeds       |         77 |
+| Spacepoints |       4735 |
+| Seeds       |         60 |
 |-------------|------------|
 ActsConversionTrackFindingAlg                                     INFO statistics
 |-----------------------------------|------------|------------|
 |                           All eta | SSS        | ALL        |
 |-----------------------------------|------------|------------|
-| Input seeds                       |         77 |         77 |
+| Input seeds                       |         60 |         60 |
 | No track parameters               |          0 |          0 |
-| Used   seeds                      |         73 |         73 |
-| Cannot find track                 |         50 |         50 |
-| Duplicate seeds                   |          0 |          0 |
+| Used   seeds                      |         55 |         55 |
+| Cannot find track                 |         30 |         30 |
+| Duplicate seeds                   |          1 |          1 |
 | Initial param estimation failed   |          4 |          4 |
-| CKF tracks                        |         23 |         23 |
+| CKF tracks                        |         25 |         25 |
 | Rejected refined parameters       |          0 |          0 |
-| selected tracks                   |          0 |          0 |
-| Stopped tracks reaching max holes |         42 |         42 |
+| selected tracks                   |          1 |          1 |
+| Stopped tracks reaching max holes |         26 |         26 |
 | Seeds with more than one branch   |          0 |          0 |
 | Tracks failing second CKF         |          0 |          0 |
-| Stopped tracks below pT cut       |          8 |          8 |
+| Stopped tracks below pT cut       |          4 |          4 |
 | Stopped tracks above max eta      |          0 |          0 |
 | Total shared hits                 |          0 |          0 |
 | Total forced measurements         |          0 |          0 |
+| resolved tracks                   |          0 |          0 |
 |-----------------------------------|------------|------------|
 ActsConversionTrackFindingAlg                                     INFO Ratios
 |-------------------------------------------|------------|------------|
 |                                           | SSS        | ALL        |
 |-------------------------------------------|------------|------------|
-| failed / seeds                            |   0.701299 |   0.701299 |
-| duplication / seeds                       |          0 |          0 |
+| failed / seeds                            |   0.566667 |   0.566667 |
+| duplication / seeds                       |  0.0166667 |  0.0166667 |
 | Rejected refined params / seeds           |          0 |          0 |
-| selected / CKF tracks                     |          0 |          0 |
-| selected tracks / used seeds              |          0 |          0 |
+| selected / CKF tracks                     |       0.04 |       0.04 |
+| selected tracks / used seeds              |  0.0181818 |  0.0181818 |
+| resolved / selected tracks                |          0 |          0 |
+| resolved tracks / used seeds              |          0 |          0 |
 | branched tracks / used seeds              |          0 |          0 |
 | no 2nd CKF / CKF tracks                   |          0 |          0 |
 | shared hits / CKF tracks                  |          0 |          0 |
 | forced measurements / used seeds          |          0 |          0 |
 |-------------------------------------------|------------|------------|
-| selected / CKF tracks            0.0- 0.5 |          0 |          0 |
+| selected tracks / used seeds     0.0- 0.5 |   0.333333 |   0.333333 |
 |                                  0.5- 1.0 |          0 |          0 |
 |                                  1.0- 1.5 |          0 |          0 |
 |                                  1.5- 2.0 |          0 |          0 |
@@ -193,15 +204,15 @@ ActsConversionTrackFindingAlg                                     INFO Ratios
 |-------------------------------------------|------------|------------|
 ActsConversionAmbiguityResolutionAlg                              INFO Ambiguity Resolution statistics
 |-------------------|------------|
-| Input tracks      |          0 |
-| Resolved tracks   |          0 |
+| Input tracks      |          1 |
+| Resolved tracks   |          1 |
 | Total shared hits |          0 |
 |-------------------|------------|
 ActsConversionPrdAssociationAlg                                   INFO Prd Map statistics
 |-----------------------|------------|
-| N. Tracks             |          0 |
-| N. Pixel Measurements |          0 |
-| N. Strip Measurements |          0 |
+| N. Tracks             |          1 |
+| N. Pixel Measurements |          1 |
+| N. Strip Measurements |          8 |
 | N. Hgtd Measurements  |          0 |
 |-----------------------|------------|
 ActsLargeRadiusPixelClusterizationAlg                             INFO Clusterization statistics
@@ -216,90 +227,93 @@ ActsLargeRadiusStripClusterizationAlg                             INFO Clusteriz
 |----------|------------|
 ActsLargeRadiusPixelClusterPreparationAlg                         INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1165578 |
-| Outputs |    1062031 |
+| Inputs  |    1164869 |
+| Outputs |    1062500 |
 |---------|------------|
 ActsLargeRadiusStripClusterPreparationAlg                         INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1081478 |
-| Outputs |    1043424 |
+| Inputs  |    1116636 |
+| Outputs |    1078870 |
 |---------|------------|
 ActsLargeRadiusStripSpacePointFormationAlg                        INFO Space Point Formation statistics
 |----------------------|------------|
-| Clusters             |    1043424 |
+| Clusters             |    1078870 |
 | Space Points         |          0 |
 | Overlap Space Points |          0 |
 |----------------------|------------|
 ActsLargeRadiusStripSpacePointPreparationAlg                      INFO Data Prep statistics
 |---------|------------|
-| Inputs  |     324445 |
-| Outputs |     304120 |
+| Inputs  |     326791 |
+| Outputs |     306887 |
 |---------|------------|
 ActsLargeRadiusStripOv...pSpacePointPreparationAlg                INFO Data Prep statistics
 |---------|------------|
-| Inputs  |     100969 |
-| Outputs |      95705 |
+| Inputs  |     105805 |
+| Outputs |     100295 |
 |---------|------------|
 ActsLargeRadiusStripSeedingAlg                                    INFO Seed statistics
 |-------------|------------|
-| Spacepoints |     399825 |
-| Seeds       |     127417 |
+| Spacepoints |     407182 |
+| Seeds       |      24804 |
 |-------------|------------|
 ActsLargeRadiusTrackFindingAlg                                    INFO statistics
 |-----------------------------------|------------|------------|
 |                           All eta | SSS        | ALL        |
 |-----------------------------------|------------|------------|
-| Input seeds                       |     127417 |     127417 |
+| Input seeds                       |      24804 |      24804 |
 | No track parameters               |          0 |          0 |
-| Used   seeds                      |     127307 |     127307 |
-| Cannot find track                 |      13587 |      13587 |
-| Duplicate seeds                   |        110 |        110 |
+| Used   seeds                      |      24376 |      24376 |
+| Cannot find track                 |      12723 |      12723 |
+| Duplicate seeds                   |        428 |        428 |
 | Initial param estimation failed   |          0 |          0 |
-| CKF tracks                        |        680 |        680 |
-| Rejected refined parameters       |     113040 |     113040 |
-| selected tracks                   |         43 |         43 |
-| Stopped tracks reaching max holes |       8526 |       8526 |
+| CKF tracks                        |       2212 |       2212 |
+| Rejected refined parameters       |       9441 |       9441 |
+| selected tracks                   |        877 |        877 |
+| Stopped tracks reaching max holes |      12349 |      12349 |
 | Seeds with more than one branch   |          0 |          0 |
-| Tracks failing second CKF         |        183 |        183 |
-| Stopped tracks below pT cut       |       5059 |       5059 |
+| Tracks failing second CKF         |         24 |         24 |
+| Stopped tracks below pT cut       |        368 |        368 |
 | Stopped tracks above max eta      |          0 |          0 |
-| Total shared hits                 |        101 |        101 |
+| Total shared hits                 |       1654 |       1654 |
 | Total forced measurements         |          0 |          0 |
+| resolved tracks                   |          0 |          0 |
 |-----------------------------------|------------|------------|
 ActsLargeRadiusTrackFindingAlg                                    INFO Ratios
 |-------------------------------------------|------------|------------|
 |                                           | SSS        | ALL        |
 |-------------------------------------------|------------|------------|
-| failed / seeds                            |   0.106634 |   0.106634 |
-| duplication / seeds                       | 0.000863307 | 0.000863307 |
-| Rejected refined params / seeds           |   0.887166 |   0.887166 |
-| selected / CKF tracks                     |  0.0632353 |  0.0632353 |
-| selected tracks / used seeds              | 0.000337766 | 0.000337766 |
+| failed / seeds                            |   0.512941 |   0.512941 |
+| duplication / seeds                       |  0.0172553 |  0.0172553 |
+| Rejected refined params / seeds           |   0.380624 |   0.380624 |
+| selected / CKF tracks                     |   0.396474 |   0.396474 |
+| selected tracks / used seeds              |   0.035978 |   0.035978 |
+| resolved / selected tracks                |          0 |          0 |
+| resolved tracks / used seeds              |          0 |          0 |
 | branched tracks / used seeds              |          0 |          0 |
-| no 2nd CKF / CKF tracks                   |   0.269118 |   0.269118 |
-| shared hits / CKF tracks                  |   0.148529 |   0.148529 |
+| no 2nd CKF / CKF tracks                   |  0.0108499 |  0.0108499 |
+| shared hits / CKF tracks                  |    0.74774 |    0.74774 |
 | forced measurements / used seeds          |          0 |          0 |
 |-------------------------------------------|------------|------------|
-| selected / CKF tracks            0.0- 0.5 |  0.0178571 |  0.0178571 |
-|                                  0.5- 1.0 |     0.0375 |     0.0375 |
-|                                  1.0- 1.5 |  0.0612245 |  0.0612245 |
-|                                  1.5- 2.0 |  0.0837004 |  0.0837004 |
-|                                  2.0- 2.5 |  0.0661157 |  0.0661157 |
+| selected tracks / used seeds     0.0- 0.5 |  0.0721739 |  0.0721739 |
+|                                  0.5- 1.0 |  0.0760787 |  0.0760787 |
+|                                  1.0- 1.5 |  0.0612307 |  0.0612307 |
+|                                  1.5- 2.0 |  0.0194949 |  0.0194949 |
+|                                  2.0- 2.5 |  0.0176046 |  0.0176046 |
 |                                  2.5- 3.0 |          0 |          0 |
 |                                  3.0- 3.5 |          0 |          0 |
 |                                  3.5-+inf |          0 |          0 |
 |-------------------------------------------|------------|------------|
 ActsLargeRadiusAmbiguityResolutionAlg                             INFO Ambiguity Resolution statistics
 |-------------------|------------|
-| Input tracks      |         43 |
-| Resolved tracks   |         38 |
-| Total shared hits |          0 |
+| Input tracks      |        877 |
+| Resolved tracks   |        792 |
+| Total shared hits |         36 |
 |-------------------|------------|
 ActsLargeRadiusPrdAssociationAlg                                  INFO Prd Map statistics
 |-----------------------|------------|
-| N. Tracks             |         38 |
-| N. Pixel Measurements |        107 |
-| N. Strip Measurements |        323 |
+| N. Tracks             |        792 |
+| N. Pixel Measurements |       2280 |
+| N. Strip Measurements |       6591 |
 | N. Hgtd Measurements  |          0 |
 |-----------------------|------------|
 ActsLowPtPixelClusterizationAlg                                   INFO Clusterization statistics
@@ -314,104 +328,107 @@ ActsLowPtStripClusterizationAlg                                   INFO Clusteriz
 |----------|------------|
 ActsLowPtPixelClusterPreparationAlg                               INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1165578 |
-| Outputs |    1061924 |
+| Inputs  |    1164869 |
+| Outputs |    1060225 |
 |---------|------------|
 ActsLowPtStripClusterPreparationAlg                               INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1081478 |
-| Outputs |    1043101 |
+| Inputs  |    1116636 |
+| Outputs |    1072292 |
 |---------|------------|
 ActsLowPtPixelSpacePointFormationAlg                              INFO Space Point Formation statistics
 |--------------|------------|
-| Clusters     |    1061924 |
+| Clusters     |    1060225 |
 | Space Points |          0 |
 |--------------|------------|
 ActsLowPtStripSpacePointFormationAlg                              INFO Space Point Formation statistics
 |----------------------|------------|
-| Clusters             |    1043101 |
+| Clusters             |    1072292 |
 | Space Points         |          0 |
 | Overlap Space Points |          0 |
 |----------------------|------------|
 ActsLowPtPixelSpacePointPreparationAlg                            INFO Data Prep statistics
 |---------|------------|
-| Inputs  |    1165561 |
-| Outputs |    1061924 |
+| Inputs  |    1164852 |
+| Outputs |    1060225 |
 |---------|------------|
 ActsLowPtStripSpacePointPreparationAlg                            INFO Data Prep statistics
 |---------|------------|
-| Inputs  |     324445 |
-| Outputs |     303941 |
+| Inputs  |     326589 |
+| Outputs |     302984 |
 |---------|------------|
 ActsLowPtStripOverlapSpacePointPreparationAlg                     INFO Data Prep statistics
 |---------|------------|
-| Inputs  |     100969 |
-| Outputs |      95670 |
+| Inputs  |     105746 |
+| Outputs |      99247 |
 |---------|------------|
 ActsLowPtPixelSeedingAlg                                          INFO Seed statistics
 |-------------|------------|
-| Spacepoints |    1061924 |
-| Seeds       |     248434 |
+| Spacepoints |    1060225 |
+| Seeds       |     234946 |
 |-------------|------------|
 ActsLowPtStripSeedingAlg                                          INFO Seed statistics
 |-------------|------------|
-| Spacepoints |     399611 |
-| Seeds       |      10267 |
+| Spacepoints |     402231 |
+| Seeds       |      26170 |
 |-------------|------------|
 ActsLowPtTrackFindingAlg                                          INFO statistics
 |-----------------------------------|------------|------------|------------|
 |                           All eta | PPP        | SSS        | ALL        |
 |-----------------------------------|------------|------------|------------|
-| Input seeds                       |     248434 |      10267 |     258701 |
+| Input seeds                       |     234946 |      26170 |     261116 |
 | No track parameters               |          0 |          0 |          0 |
-| Used   seeds                      |     194378 |       8481 |     202859 |
-| Cannot find track                 |     172274 |       6574 |     178848 |
-| Duplicate seeds                   |      54056 |        655 |      54711 |
-| Initial param estimation failed   |          0 |       1131 |       1131 |
-| CKF tracks                        |      22104 |       1907 |      24011 |
+| Used   seeds                      |     184656 |      17645 |     202301 |
+| Cannot find track                 |     164393 |      11410 |     175803 |
+| Duplicate seeds                   |      50290 |       7353 |      57643 |
+| Initial param estimation failed   |          0 |       1172 |       1172 |
+| CKF tracks                        |      20263 |       6235 |      26498 |
 | Rejected refined parameters       |          0 |          0 |          0 |
-| selected tracks                   |      12880 |         29 |      12909 |
-| Stopped tracks reaching max holes |     156229 |       6539 |     162768 |
+| selected tracks                   |      11993 |       1837 |      13830 |
+| Stopped tracks reaching max holes |     148622 |      10922 |     159544 |
 | Seeds with more than one branch   |          0 |          0 |          0 |
-| Tracks failing second CKF         |          4 |         84 |         88 |
-| Stopped tracks below pT cut       |      16044 |         35 |      16079 |
-| Stopped tracks above max eta      |          1 |          0 |          1 |
-| Total shared hits                 |      27132 |        690 |      27822 |
+| Tracks failing second CKF         |          8 |        115 |        123 |
+| Stopped tracks below pT cut       |      15771 |        488 |      16259 |
+| Stopped tracks above max eta      |          0 |          0 |          0 |
+| Total shared hits                 |      25076 |      35511 |      60587 |
 | Total forced measurements         |          0 |          0 |          0 |
+| resolved tracks                   |          0 |          0 |          0 |
 |-----------------------------------|------------|------------|------------|
 ActsLowPtTrackFindingAlg                                          INFO Ratios
 |-------------------------------------------|------------|------------|------------|
 |                                           | PPP        | SSS        | ALL        |
 |-------------------------------------------|------------|------------|------------|
-| failed / seeds                            |    0.69344 |   0.750463 |   0.695703 |
-| duplication / seeds                       |   0.217587 |  0.0637966 |   0.211484 |
+| failed / seeds                            |   0.699705 |    0.48078 |   0.677764 |
+| duplication / seeds                       |   0.214049 |   0.280971 |   0.220756 |
 | Rejected refined params / seeds           |          0 |          0 |          0 |
-| selected / CKF tracks                     |     0.5827 |  0.0152071 |   0.537629 |
-| selected tracks / used seeds              |  0.0662626 | 0.00341941 |  0.0636353 |
+| selected / CKF tracks                     |   0.591867 |   0.294627 |   0.521926 |
+| selected tracks / used seeds              |  0.0649478 |   0.104109 |  0.0683635 |
+| resolved / selected tracks                |          0 |          0 |          0 |
+| resolved tracks / used seeds              |          0 |          0 |          0 |
 | branched tracks / used seeds              |          0 |          0 |          0 |
-| no 2nd CKF / CKF tracks                   | 0.000180963 |  0.0440482 | 0.00366499 |
-| shared hits / CKF tracks                  |    1.22747 |   0.361825 |    1.15872 |
+| no 2nd CKF / CKF tracks                   | 0.000394808 |  0.0184443 | 0.00464186 |
+| shared hits / CKF tracks                  |    1.23753 |    5.69543 |    2.28647 |
 | forced measurements / used seeds          |          0 |          0 |          0 |
 |-------------------------------------------|------------|------------|------------|
-| selected / CKF tracks            0.0- 0.5 |   0.940991 |          0 |   0.881975 |
-|                                  0.5- 1.0 |   0.924316 | 0.00746269 |   0.862794 |
-|                                  1.0- 1.5 |   0.685219 |  0.0461538 |   0.643147 |
-|                                  1.5- 2.0 |   0.640925 |  0.0206311 |   0.509633 |
-|                                  2.0- 2.5 |   0.540857 | 0.00319489 |   0.453864 |
-|                                  2.5- 3.0 |   0.350932 |          0 |   0.350859 |
-|                                  3.0- 3.5 |   0.497875 |          0 |   0.497875 |
-|                                  3.5-+inf |   0.406211 |          0 |   0.406211 |
+| selected tracks / used seeds     0.0- 0.5 |   0.169385 |    0.19591 |   0.173014 |
+|                                  0.5- 1.0 |   0.111066 |   0.231023 |   0.124223 |
+|                                  1.0- 1.5 |  0.0505082 |   0.253131 |  0.0635254 |
+|                                  1.5- 2.0 |  0.0428535 |  0.0525719 |  0.0446374 |
+|                                  2.0- 2.5 |  0.0579258 |  0.0185341 |   0.054897 |
+|                                  2.5- 3.0 |  0.0503626 |          0 |  0.0503626 |
+|                                  3.0- 3.5 |  0.0714172 |          0 |  0.0714172 |
+|                                  3.5-+inf |   0.100122 |          0 |   0.100122 |
 |-------------------------------------------|------------|------------|------------|
 ActsLowPtAmbiguityResolutionAlg                                   INFO Ambiguity Resolution statistics
 |-------------------|------------|
-| Input tracks      |      12909 |
-| Resolved tracks   |      11658 |
-| Total shared hits |       1119 |
+| Input tracks      |      13830 |
+| Resolved tracks   |      11119 |
+| Total shared hits |        980 |
 |-------------------|------------|
 ActsLowPtPrdAssociationAlg                                        INFO Prd Map statistics
 |-----------------------|------------|
-| N. Tracks             |      11658 |
-| N. Pixel Measurements |     106017 |
-| N. Strip Measurements |      55911 |
+| N. Tracks             |      11119 |
+| N. Pixel Measurements |     100582 |
+| N. Strip Measurements |      55366 |
 | N. Hgtd Measurements  |          0 |
 |-----------------------|------------|

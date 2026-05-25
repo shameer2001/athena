@@ -33,6 +33,7 @@ if __name__ == "__main__":
 
     flags = initConfigFlags()
     flags.AthOnnx.ExecutionProvider = OnnxRuntimeType.CPU
+    flags.Concurrency.NumThreads = 4
     flags.lock()
 
     acc = MainServicesCfg(flags)

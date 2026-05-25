@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #include "MsTrackFindingAlg.h"
@@ -9,9 +9,11 @@
 #include "Acts/Surfaces/detail/PlanarHelper.hpp"
 
 
+#include "MuonReadoutGeometryR4/MuonDetectorDefs.h"
 #include "MuonTrackFindingTools/MsTrackSeeder.h"
 #include "ActsCalibBase/CalibrationContext.h"
 #include "ActsCalibrators/xAODUncalibMeasCalibrator.h"
+#include "xAODMuonPrepData/UtilFunctions.h"
 
 #include "GaudiKernel/PhysicalConstants.h"
 #include "MuonTruthHelpers/MuonSimHitHelpers.h"
@@ -19,8 +21,10 @@
 
 #include "ActsInterop/UnitConverters.h"
 #include "GaudiKernel/PhysicalConstants.h"
-#include "TruthUtils/AtlasPID.h"
+#include "TruthUtils/HepMCHelpers.h"
 #include "MuonVisualizationHelpersR4/ObjVisualizationHelpers.h"
+
+#include <system_error>
 
 using namespace Acts::UnitLiterals;
 using namespace Acts::PlanarHelper;
@@ -34,13 +38,17 @@ namespace MuonR4{
         ATH_CHECK(m_msTrkSeedKey.initialize());
 
         ATH_CHECK(m_visualizationTool.retrieve(EnableTool{!m_visualizationTool.empty()}));
-
         ATH_CHECK(m_trackingGeometryTool.retrieve());
         ATH_CHECK(m_extrapolationTool.retrieve());
         ATH_CHECK(m_trackFitTool.retrieve());
         ATH_CHECK(m_calibTool.retrieve());
         ATH_CHECK(m_writeKey.initialize());
 
+        if (m_trackingGeometryTool->trackingGeometry()->geometryVersion() !=
+            Acts::TrackingGeometry::GeometryVersion::Gen3){
+            ATH_MSG_ERROR("The MS track fit requires the Gen 3 geometry format");
+            return StatusCode::FAILURE;
+        }
 
         MsTrackSeeder::Config seederCfg{};
         seederCfg.seedHalfLength = m_seedHalfLength;
@@ -142,12 +150,20 @@ std::pair<MsTrackFindingAlg::OptBoundPars_t,
                 refSeg = segment;
             }
         }
+        if (!refSeg || measurements.empty()) {
+            ATH_MSG_WARNING(__func__<<"() "<<__LINE__
+                            <<" - No reference segment passing seeding quality "<<
+                            (refSeg != nullptr)<<" was found. #"<<measurements.size()<<" measurements. ");
+            return std::make_pair(Acts::Result<Acts::BoundTrackParameters>::failure(std::make_error_code(std::errc::invalid_argument)),
+                                  std::vector<const xAOD::UncalibratedMeasurement_v1*>{});
+        }
+        ATH_MSG_VERBOSE(__func__<<"() "<<__LINE__<<" - "<<measurements.size()<<" measurements");
         Amg::Vector3D seedPos{refSeg->position()};
         Amg::Vector3D seedDir{refSeg->direction()};
         /// The middle or outer segment provide the phi information. Not so easy becasue we want to
         /// Take the y0 & precision direction from the inner segment but the phi & x0 from a straight
         /// line extrapolation onto the plane
-        if (false && refSeg != seed.segments().front()) {
+        if (refSeg != seed.segments().front()) {
             const MuonGMR4::SpectrometerSector* innerPlane = m_seeder->envelope(*seed.segments().front());
             const Acts::PlaneSurface& surf = innerPlane->surface();
             const Amg::Transform3D toInnerPlane = surf.localToGlobalTransform(tgContext).inverse();
@@ -167,22 +183,57 @@ std::pair<MsTrackFindingAlg::OptBoundPars_t,
                     Acts::makeDirectionFromAxisTangents(houghTanAlpha(locSeedDir),
                                                         houghTanBeta(innerSegDir));
             seedPos = surf.localToGlobalTransform(tgContext) * Amg::Vector3D{innerPars[Acts::toUnderlying(x0)],
-                                                                innerPars[Acts::toUnderlying(y0)], 0};
+                                                                             innerPars[Acts::toUnderlying(y0)], 0};
             seedDir = surf.localToGlobalTransform(tgContext).linear() * combSegDir;
         }
-        /// Create a surface which is shortly before the first measurement
-        const double propDistance = (xAOD::muonSurface(measurements[0]).center(tgContext) - 
-                                         seedPos).dot(seedDir) - 1.*Gaudi::Units::cm;
-        const Amg::Vector3D refPos  = seedPos + propDistance * seedDir;
-        auto target = Acts::Surface::makeShared<Acts::PerigeeSurface>(refPos);
+        /// Create a surface shortly before the first measurement that belongs to a valid volume.
+        /// Trigger and phi layer hits may have surface geometry IDs that don't map to a named
+        /// tracking volume (e.g., they belong to a gap region), even though the measurements
+        /// are valid and used in the fit. We search for the first precision measurement whose
+        /// geometry ID successfully resolves to a named Acts::TrackingVolume so we can extract
+        /// a boundary surface to seed the track parameters.
+        const xAOD::UncalibratedMeasurement* firstVolumeMeas{nullptr};
+        const Acts::TrackingVolume* volume{nullptr};
+        for (const xAOD::UncalibratedMeasurement* meas : measurements) {
+            const Acts::GeometryIdentifier volId = volumeId(xAOD::muonSurface(meas));
+            ATH_MSG_VERBOSE(__func__<<"() "<<__LINE__<<" - Check measurement "
+                <<m_idHelperSvc->toString(xAOD::identify(meas))<<", "<<xAOD::muonSurface(meas).geometryId());
+            volume = m_trackingGeometryTool->trackingGeometry()->findVolume(volId);
+            if (volume) {
+                firstVolumeMeas = meas;
+                break;
+            }
+        }
+
+        if (!volume) {
+            ATH_MSG_WARNING(__func__<<"() "<<__LINE__
+                            <<" - Failed to find tracking volume for any seed measurement");
+            return std::make_pair(Acts::Result<Acts::BoundTrackParameters>::failure(std::make_error_code(std::errc::invalid_argument)),
+                                  std::vector<const xAOD::UncalibratedMeasurement_v1*>{});
+        }
+        ATH_MSG_VERBOSE(__func__<<"() "<<__LINE__<<" - Using seed measurement " 
+                        << m_idHelperSvc->toString(xAOD::identify(firstVolumeMeas))
+                        << " with volume id " << volumeId(xAOD::muonSurface(firstVolumeMeas)));
+
+        auto boundSurf = MuonGMR4::bottomBoundary(*volume);
+        if (!boundSurf) {
+            ATH_MSG_WARNING(__func__<<"() "<<__LINE__<<" - Failed to find boundary surface for tracking volume");
+            return std::make_pair(Acts::Result<Acts::BoundTrackParameters>::failure(std::make_error_code(std::errc::invalid_argument)),
+                                  std::vector<const xAOD::UncalibratedMeasurement_v1*>{});
+        }
+        auto targetSurf = boundSurf->getSharedPtr();
+        using namespace Acts::PlanarHelper;
+
+        auto pIsect = intersectPlane(seedPos, seedDir, 
+                                     targetSurf->localToGlobalTransform(tgContext).linear().col(2), 
+                                     targetSurf->center(tgContext));
         
-        auto fourPos = ActsTrk::convertPosToActs(refPos, refPos.mag() / Gaudi::Units::c_light);
+        auto fourPos = ActsTrk::convertPosToActs(pIsect.position(), pIsect.position().mag() / Gaudi::Units::c_light);
         const double qOverP = 1./ m_seeder->estimateQtimesP(*tgContext.get<const ActsTrk::GeometryContext*>(),
                                                             *mfContext.get<const AtlasFieldCacheCondObj*>(), seed);
-        auto initialPars = Acts::BoundTrackParameters::create(tgContext, target, fourPos, 
-                                                              seedDir,
-                                                              ActsTrk::energyToActs(qOverP),
-                                                              Acts::BoundSquareMatrix::Identity(), 
+        auto initialPars = Acts::BoundTrackParameters::create(tgContext, targetSurf, fourPos, 
+                                                              seedDir, ActsTrk::energyToActs(qOverP),
+                                                              Acts::BoundMatrix::Identity(), 
                                                               Acts::ParticleHypothesis::muon());
         return std::make_pair(std::move(initialPars),  std::move(measurements));
 

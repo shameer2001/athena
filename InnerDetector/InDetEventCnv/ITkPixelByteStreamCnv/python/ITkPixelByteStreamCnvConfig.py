@@ -35,7 +35,28 @@ def ITkPixelDecodingAlgCfg(flags, name = "ITkPixelDecodingAlg", **kwargs) -> Com
     from PixelGeoModelXml.ITkPixelGeoModelConfig import ITkPixelReadoutGeometryCfg
     acc.merge(ITkPixelReadoutGeometryCfg(flags))
 
+    from ITkPixelCabling.ITkPixelCablingAlgConfig import ITkPixelCablingAlgCfg
+    acc.merge(ITkPixelCablingAlgCfg(flags, UseTestCabling=True))
+
+
     acc.addEventAlgo(CompFactory.ITkPixelDecodingAlg(name, **kwargs))
+
+    return acc
+
+def ITkPixelDecodingPhaseIIRDOAlgCfg(flags,
+                                    name = "ITkPixelDecodingPhaseIIRDOAlg",
+                                    nRDOs = 1300000,
+                                    **kwargs) -> ComponentAccumulator:
+    acc = ComponentAccumulator()
+
+    from PixelGeoModelXml.ITkPixelGeoModelConfig import ITkPixelReadoutGeometryCfg
+    acc.merge(ITkPixelReadoutGeometryCfg(flags))
+
+    from ITkPixelCabling.ITkPixelCablingAlgConfig import ITkPixelCablingAlgCfg
+    acc.merge(ITkPixelCablingAlgCfg(flags))
+    kwargs.setdefault("nRDOs", nRDOs)
+
+    acc.addEventAlgo(CompFactory.ITkPixelDecodingPhaseIIRDOAlg(name, **kwargs))
 
     return acc
 

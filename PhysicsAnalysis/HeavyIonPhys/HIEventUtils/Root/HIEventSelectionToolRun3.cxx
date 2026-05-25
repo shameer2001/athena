@@ -3,11 +3,16 @@
 */
 #include "HIEventUtils/HIEventSelectionToolRun3.h"
 
-std::string HI::toString(HI::IonDataType when) {
+#include <fstream>
+#include <nlohmann/json.hpp>
+
+#include "PathResolver/PathResolver.h"
+
+std::string HI::toString(HI::IonDataType period) {
 #define ENUMDEF(_N)         \
   case HI::IonDataType::_N: \
     return #_N;
-  switch (when) {
+  switch (period) {
     ENUMDEF(PbPb2015)
     ENUMDEF(PbPb2018)
     ENUMDEF(PbPb2023)
@@ -19,7 +24,7 @@ std::string HI::toString(HI::IonDataType when) {
     ENUMDEF(PbPb2026)
     default:
       return std::string("UNKNOWN HI DATA TAKING PERIOD ") +
-             std::to_string(static_cast<uint8_t>(when));
+             std::to_string(static_cast<uint8_t>(period));
   }
 #undef ENUMDEF
 }
@@ -47,18 +52,56 @@ std::string HI::toString(SelectionMask m) {
 
   switch (m) {
     ENUMDEF(NoEventError)
-    ENUMDEF(PUFCalVsNTrackLoose)
-    ENUMDEF(PUFCalVsNTrackNominal)
-    ENUMDEF(PUFCalVsNTrackTight)
-    ENUMDEF(PUFCalVsZDCLoose)
-    ENUMDEF(PUFCalVsZDCNominal)
-    ENUMDEF(PUFCalVsZDCTight)
-    ENUMDEF(PUOOSingleVertexNominal)
+    ENUMDEF(NoPUFCalVsNTrackLoose)
+    ENUMDEF(NoPUFCalVsNTrackNominal)
+    ENUMDEF(NoPUFCalVsNTrackTight)
+    ENUMDEF(NoPUFCalVsZDCLoose)
+    ENUMDEF(NoPUFCalVsZDCNominal)
+    ENUMDEF(NoPUFCalVsZDCTight)
+    ENUMDEF(NoPUOOSingleVertexNominal)
+    ENUMDEF(NoPUZDCPresampler)
     default:
       return std::string("UNKNOWN mask bit ") +
              std::to_string(static_cast<unsigned int>(m));
   }
 #undef ENUMDEF
+}
+
+static const double MeV = 1.;
+static const double GeV = 1e3;
+static const double TeV = 1e6;
+
+std::unique_ptr<TH1D> loadHist(const std::string& file) {
+  const std::string path =
+      PathResolver::find_file(std::string("HIEventUtils/") + file, "DATAPATH");
+  std::ifstream i(path);
+  if (not i) {
+    throw std::runtime_error(path + " does nto exist");
+  }
+
+  nlohmann::json j;
+  i >> j;
+  i.close();
+
+  const size_t nbins = j.at("fNbins").get<size_t>();
+
+  auto h = std::make_unique<TH1D>(j.at("fName").get<std::string>().c_str(),
+                                  j.at("fTitle").get<std::string>().c_str(),
+                                  nbins, j.at("fXmin").get<double>(),
+                                  j.at("fXmax").get<double>());
+  const std::vector<double> bins = j.at("fArray").get<std::vector<double>>();
+  if (bins.size() != j.at("fNbins").get<size_t>() + 2) {
+    throw std::runtime_error(
+        "Histogram " + j.at("fName").get<std::string>() +
+        " has inconsistent number of bins and fNbins (should +2) value " +
+        std::to_string(bins.size()) + " and " + std::to_string(nbins));
+  }
+
+  for (size_t bin = 0; bin < nbins + 2; bin++) {
+    h->SetBinContent(bin, bins[bin]);
+  }
+  h->SetDirectory(0);
+  return h;
 }
 
 HI::HIEventSelectionToolRun3::HIEventSelectionToolRun3(const std::string& name)
@@ -70,90 +113,26 @@ StatusCode HI::HIEventSelectionToolRun3::initialize() {
   if (!m_trackSelectionTool.empty())
     ATH_CHECK(m_trackSelectionTool.retrieve());
 
+  //----------------------------------------------------------------------
+  // https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
+  // also See Figure 2.6 of
+  // https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
+  m_ZDCEt_UpperCut_5p5Sigma_OO = loadHist("PUFCalVsZDCNominalOO2025.json");
 
   //----------------------------------------------------------------------
-  //https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
-  //also See Figure 2.6 of https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
-  m_ZDCEt_UpperCut_5p5Sigma_OO = std::make_unique<TH1D>("ZDCEt_UpperCut_5p5Sigma_OO", "Dist2D_ZDCFcalEt_MB_AfterPup", 250, -0.5, 999.5);
-  std::vector<Double_t> ZDCEt_UpperCut_5p5Sigma_OO_vals{
-    30.15244850272141, 32.42921472513576, 35.10075439491398, 37.16778275552729, 38.69279633216428, 39.88616727603026, 40.8495752124775 , 41.64530454190049, 42.32872335704761, 42.87881557918834,
-    43.33648917411151, 43.7098285722753 , 44.01270078827469, 44.23201962096336, 44.40289249934808, 44.53012276902044, 44.57385837052205, 44.60232634403054, 44.58401919053701, 44.52475471226591,
-    44.41928179492855, 44.31352952614813, 44.12651276141978, 43.96884607455986, 43.76287370666087, 43.55570556176079, 43.31311776214419, 43.05359310322093, 42.78223415077986, 42.49838317594456,
-    42.21514806247096, 41.90502382871026, 41.58909938279488, 41.25411441860449, 40.93664215487441, 40.58957601125615, 40.21247140820017, 39.87923405564943, 39.51845305886969, 39.1404521482561 ,
-    38.76330151604378, 38.41836690058044, 38.02688521823783, 37.64686906817849, 37.25619955156225, 36.89096585297114, 36.50633361546052, 36.13043229944893, 35.72600752185447, 35.33856352439545,
-    34.96242676110756, 34.56046678507732, 34.19972371843255, 33.81209508226291, 33.42091138850252, 33.04400671056584, 32.65613795689762, 32.27833025061835, 31.91413509787477, 31.54635345843291,
-    31.17048387853134, 30.82165762050397, 30.46337921942842, 30.11836283863624, 29.80655802203649, 29.42084405043285, 29.08526715836496, 28.76621247272501, 28.41689235631353, 28.11873414036081,
-    27.76958756655553, 27.50496516305158, 27.16955976622453, 26.89239158208542, 26.58442003092942, 26.29055598742806, 25.98488889949361, 25.70000790885675, 25.49905117998899, 25.0700063179173 ,
-    24.90376155314041, 24.60929892295523, 24.38498950910959, 24.14399949895702, 23.93378259538233, 23.64562485158734, 23.38436915280338, 23.21273202153337, 22.88039257363098, 22.69558535022731,
-    22.3008210990427 , 22.16079603117572, 21.98680445938   , 21.78322029680111, 21.53335291107893, 21.05701694841585, 20.96757888183601, 20.76260618195638, 20.45609803536658, 19.9016998073948 ,
-    19.89914047682212, 19.53987688263938, 19.11870470224849, 18.78879182658746, 18.4533698996144 , 18.34441333305366, 17.48506800067927, 16.65151928928474, 16.24981254366435, 16.2512588171928 ,
-    15.10716749354254, 14.93254439160878, 14.72904021643629, 13.28119055677913, 12.32274778733038, 10.61152610634797, 11.19010469643575, 8.853105443257553, 7.312651813030243, 7.276821320965176,
-    5.801582480504595, 5.791995748189779, 3.656944074233373, 2.296292543411255, 0.1, 0.1, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0
-  };
-  for (Int_t bin = 0; bin < 252; bin++){
-    m_ZDCEt_UpperCut_5p5Sigma_OO->SetBinContent(bin, ZDCEt_UpperCut_5p5Sigma_OO_vals[bin]);
-  }
-  m_ZDCEt_UpperCut_5p5Sigma_OO->SetDirectory(0);
+
   //----------------------------------------------------------------------
+  // https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
+  // also See Figure 2.6 of
+  // https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
+  m_ZDCEt_UpperCut_4p0Sigma_NeNe = loadHist("PUFCalVsZDCNominalNeNe2025.json");
 
 
   //----------------------------------------------------------------------
-  //https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
-  //also See Figure 2.6 of https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
-  m_ZDCEt_UpperCut_4p0Sigma_NeNe = std::make_unique<TH1D>("ZDCEt_UpperCut_4p0Sigma_NeNe", "Dist2D_ZDCFcalEt_MB_AfterPup", 300, -0.5, 1199.5);
-  std::vector<Double_t> ZDCEt_UpperCut_4p0Sigma_NeNe_vals{
-    26.31106835462769, 27.61172505387843, 29.89164957161773, 31.83341566413143, 33.28479824584519, 34.47367004064736, 35.5169564298671 , 36.39941837437408, 37.20623145740676, 37.88987093702708,
-    38.5230687930144 , 38.99576756491859, 39.49265579792175, 39.83990013145648, 40.22558698770169, 40.49133658513034, 40.7698116757644 , 40.92171529128842, 41.05298632899531, 41.23933451242071,
-    41.30383481358579, 41.35349898519756, 41.37852253388261, 41.38326138886478, 41.38905522997479, 41.30904047193012, 41.23209457453427, 41.19289569080686, 41.07622104064043, 40.97038299740179,
-    40.8300025649615 , 40.65541869474887, 40.47533914077917, 40.36118975837425, 40.18177818416288, 40.00825152195164, 39.6978606625801 , 39.50636243639208, 39.31162688413812, 39.07809723365309,
-    38.90298392809427, 38.59036423742975, 38.31886108968602, 38.03606793454716, 37.75620122686368, 37.5469667925788 , 37.25605852932247, 36.96220114696194, 36.71159582056651, 36.39580487559545,
-    36.08411769788744, 35.785555840086  , 35.48846846137438, 35.18741321974212, 34.89348412323471, 34.6234336806107 , 34.19976545909555, 33.96246134803425, 33.67454877034458, 33.34167983031337,
-    32.99266763562601, 32.68963773697467, 32.36509168039773, 31.96251412636415, 31.67751203982699, 31.34268936368364, 31.07629296581998, 30.7927008880902 , 30.45864988608594, 30.14210298657956,
-    29.81264383429119, 29.43887731117196, 29.18684713943895, 28.90178417650861, 28.57735216643974, 28.20488815496362, 27.99183505257518, 27.64514328997088, 27.2979844435088 , 26.92988161597971,
-    26.73004401458928, 26.48592862291065, 26.1416931331709 , 25.98676544059163, 25.58374900828336, 25.24182737513986, 24.96550226643504, 24.63181340114161, 24.36438323446853, 24.07948996144699,
-    23.80304087848747, 23.4415011565485 , 23.21921264023182, 22.97187427930454, 22.66889855289926, 22.3893261540843 , 22.0671561693193 , 21.66340220239666, 21.39530698498289, 21.15499797888485,
-    20.9622854541349 , 20.5020673801756 , 20.08875293938291, 19.8525422695647 , 19.4976496329425 , 19.05592955968657, 19.07447415835337, 18.42651420224979, 18.18295358762772, 17.67701121934634,
-    17.16570338840665, 16.78968549335118, 16.66313326281432, 15.91694434747913, 15.86674883783528, 15.11306050395896, 14.40189300630865, 14.07481249551924, 13.56311771943757, 12.85989038658455,
-    12.05078808874147, 11.52989978101229, 10.80768368563314, 9.908346006170808, 9.275027666230132, 8.696692909857239, 8.161583074959376, 6.700686086484087, 6.003701972961426, 5.035827674727509,
-    4.095890998840332, 3.665288883097031, 2.669904629389445, 1.479300989045037, -2.775557561562891e-17, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0
-  };
-  for (Int_t bin = 0; bin < 302; bin++){
-    m_ZDCEt_UpperCut_4p0Sigma_NeNe->SetBinContent(bin, ZDCEt_UpperCut_4p0Sigma_NeNe_vals[bin]);
-  }
-  m_ZDCEt_UpperCut_4p0Sigma_NeNe->SetDirectory(0);
-  //----------------------------------------------------------------------
+  // https://atlas-heavy-ions.docs.cern.ch/CorrFluc/centrality/
+  // https://cds.cern.ch/record/2921744 ATL-COM-PHYS-2025-033
 
-
+  m_ZDCEt_UpperCut_5Sigma_PbPb2023 = loadHist("PUFCalVsZDCNominalPbPb2023.json");
 
   return StatusCode::SUCCESS;
 }
@@ -176,91 +155,136 @@ bool HI::HIEventSelectionToolRun3::noDetectorError(
   return true;
 }
 
-float calcFcalEt(const xAOD::HIEventShapeContainer* es) {
+float HI::HIEventSelectionToolRun3::fcalEt(
+    HI::IonDataType, const xAOD::HIEventShapeContainer* es) const {
   float et = 0;
   for (auto slice : *es) {
     const static std::set fcalLayers({21, 22, 23});
     if (fcalLayers.contains(slice->layer()))
       et += slice->et();
   }
-  return et * 1e-6;  // we operate in TeV
+  return et * MeV / GeV;  // we operate in GeV
 }
-float calcZDCE(const xAOD::ZdcModuleContainer* zdcModules) {
+
+float HI::HIEventSelectionToolRun3::zdcE(
+    HI::IonDataType, const xAOD::ZdcModuleContainer* zdcModules) const {
   float e = 0;
   static const SG::ConstAccessor<float> calibEnergyAccessor("CalibEnergy");
   for (auto module : *zdcModules) {
     e += calibEnergyAccessor(*module);
   }
-  return e * 1e-3;  // we operate in GeV
+  return e * MeV / GeV;  // we operate in GeV
 }
 
-bool HI::HIEventSelectionToolRun3::puZDCvsFCal(
-    HI::IonDataType when, const xAOD::HIEventShapeContainer* es,
+bool HI::HIEventSelectionToolRun3::noPUZDCvsFCal(
+    HI::IonDataType period, const xAOD::HIEventShapeContainer* es,
     const xAOD::ZdcModuleContainer* zdcModules,
     HI::PileupVariation variation) const {
-  return puZDCvsFCal(when, calcFcalEt(es), calcZDCE(zdcModules), variation);
+  return noPUZDCvsFCal(period, fcalEt(period, es), zdcE(period, zdcModules),
+                       variation);
 }
 
-bool HI::HIEventSelectionToolRun3::puZDCvsFCal(
-    HI::IonDataType when, float fcalEt, float zdcE,
+bool HI::HIEventSelectionToolRun3::noPUZDCvsFCal(
+    HI::IonDataType period, float fcalEt, float zdcE,
     HI::PileupVariation variation) const {
-  const float cut = zdcCutValue(when, fcalEt, variation);
+  const float cut = zdcCutValue(period, fcalEt, variation);
   return zdcE < cut;
 }
 
-bool HI::HIEventSelectionToolRun3::puFCalVsNtracks(
-    IonDataType dataType, const xAOD::HIEventShapeContainer* es,
-    const xAOD::TrackParticleContainer* tracks,
-    const xAOD::VertexContainer* vertices, PileupVariation variation) const {
+int HI::HIEventSelectionToolRun3::nTrk(
+    HI::IonDataType, const xAOD::TrackParticleContainer* tracks,
+    const xAOD::VertexContainer* vertices, const double min_pt_cut) const {
   const xAOD::Vertex* pv = 0;
   for (const xAOD::Vertex* vx : *vertices) {
     if (vx->vertexType() == xAOD::VxType::PriVtx) {
       pv = vx;
+      break;
     }
   }
 
   int count = 0;
   for (const xAOD::TrackParticle* trk : *tracks) {
     if (m_trackSelectionTool->accept(*trk, pv)) {
+      if(trk->pt()<min_pt_cut) continue;
       count++;
     }
   }
-  return puFCalVsNtracks(dataType, calcFcalEt(es), count, variation);
+  return count;
 }
 
-bool HI::HIEventSelectionToolRun3::puFCalVsNtracks(HI::IonDataType when,
-                                                   float fcalEt, int ntrk,
-                                                   HI::PileupVariation) const {
+bool HI::HIEventSelectionToolRun3::noPUFCalVsNtracks(
+    HI::IonDataType period, const xAOD::HIEventShapeContainer* es,
+    const xAOD::TrackParticleContainer* tracks,
+    const xAOD::VertexContainer* vertices, PileupVariation variation) const {
+
+  double min_pt_cut=-1;
+  if (period == HI::IonDataType::OO2025 || period == HI::IonDataType::NeNe2025) {
+     min_pt_cut=500;//https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/#fcal-sumet-ntrk-correlation-cut
+  }
+  
+  return noPUFCalVsNtracks(period, fcalEt(period, es),
+                           nTrk(period, tracks, vertices,min_pt_cut), variation);
+}
+
+bool HI::HIEventSelectionToolRun3::noPUFCalVsNtracks(
+    HI::IonDataType period, float fcalEt, int ntrk, HI::PileupVariation) const {
   ATH_MSG_DEBUG("cutting puFCalVsNtracks: fcalEt " << fcalEt << " ntracks "
                                                    << ntrk);
-
-  if (when == HI::IonDataType::OO2025) {
-    if (ntrk < (-80 + fcalEt * 600))
+  // for reference, thes numbers are taken from:
+  // https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/#fcal-sumet-ntrk-correlation-cut
+  // and more is here:
+  // https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
+  if (period == HI::IonDataType::OO2025) {
+    if (ntrk < (-80 + fcalEt * 0.6))
       return false;
-    if (ntrk < (-30 + fcalEt * 400))
+    if (ntrk < (-30 + fcalEt * 0.4))
       return false;
-    if (ntrk > (100 + fcalEt * 1700))
+    if (ntrk > (100 + fcalEt * 1.7))
       return false;
     return true;
-  } else if (when == HI::IonDataType::NeNe2025) {
-    if (ntrk < (-70 + fcalEt * 600))
+  } else if (period == HI::IonDataType::NeNe2025) {
+    if (ntrk < (-70 + fcalEt * 0.6))
       return false;
-    if (ntrk < (-20 + fcalEt * 350))
+    if (ntrk < (-20 + fcalEt * 0.35))
       return false;
-    if (ntrk > (100 + fcalEt * 1700))
+    if (ntrk > (100 + fcalEt * 1.7))
       return false;
     return true;
   }
+  throw std::runtime_error(std::string("puFCalVsNtracks for period of id ") +
+                           HI::toString(period) + " is not handled (yet)");
+
   return false;  // for unimplemented periods
 }
 
-bool HI::HIEventSelectionToolRun3::puFCalVsZDC(
-    HI::IonDataType when, float /*fcalEt*/, float presamplerA,
-    float presamplerC, HI::PileupVariation variation) const {
-  // not sure if fcalEt will be involved i.e. apply this cut only above certain
-  // fcalEt
+std::pair<float, float> HI::HIEventSelectionToolRun3::ZDCPresamplerAmps(
+    const xAOD::ZdcModuleContainer* zdcModules) const {
+  float PreSamplerAmp_A = 0;
+  float PreSamplerAmp_C = 0;
+  static const SG::ConstAccessor<float> accPreSampleAmp("PreSampleAmp");
+  for (const auto module : *zdcModules) {
 
-  if (when == HI::IonDataType::PbPb2023) {
+    if (module->zdcType() != 0)
+      continue;
+    if (module->zdcSide() > 0)
+      PreSamplerAmp_C += accPreSampleAmp(*module);
+    if (module->zdcSide() < 0)
+      PreSamplerAmp_A += accPreSampleAmp(*module);
+  }
+  return {PreSamplerAmp_A, PreSamplerAmp_C};
+}
+
+bool HI::HIEventSelectionToolRun3::noPUZDCPresampler(
+    HI::IonDataType period, const xAOD::ZdcModuleContainer* zdcModules,
+    HI::PileupVariation variation) const {
+  auto [PreSamplerAmp_A, PreSamplerAmp_C] = ZDCPresamplerAmps(zdcModules);
+  return noPUZDCPresampler(period, PreSamplerAmp_A, PreSamplerAmp_C, variation);
+}
+
+bool HI::HIEventSelectionToolRun3::noPUZDCPresampler(
+    HI::IonDataType period, float presamplerA, float presamplerC,
+    HI::PileupVariation variation) const {
+  if (period == HI::IonDataType::PbPb2023) {
     // from ATL-COM-PHYS-2025-033 + priv. communication F.Pauwels
     const float peakPositionA = -56;
     const float peakPositionC = -156;
@@ -275,13 +299,15 @@ bool HI::HIEventSelectionToolRun3::puFCalVsZDC(
     }
     if (presamplerA > (peakPositionA + sigma * peakWidthA) and
         presamplerC > (peakPositionC + sigma * peakWidthC)) {
-      return true;  // it is pileup
+      return false;  // it is pileup
     }
+    return true;
   }
-  return false;
+  throw std::runtime_error(std::string("ZDC PreSampleAmp for period of id ") +
+                           HI::toString(period) + " is not handled (yet)");
 }
 
-bool HI::HIEventSelectionToolRun3::puOOVertexCuts(
+bool HI::HIEventSelectionToolRun3::noPUOOVertexCuts(
     HI::IonDataType, const xAOD::VertexContainer* vertices) const {
 
   // This is probably redundant as the vx->vertexType() should not be
@@ -292,27 +318,24 @@ bool HI::HIEventSelectionToolRun3::puOOVertexCuts(
   }
 
   unsigned int nPrimary = 0;
-  unsigned int nSplit = 0;
-  unsigned int nOther = 0;
+  unsigned int nSplit   = 0;
   // count primary vertices with sigma_z^2 < threshold
   // documentation: https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
+  int num_vtx_tot=vertices->size()-1;//exclude dummy vertex
+  int vtx_counter=0;
   for (const xAOD::Vertex* vx : *vertices) {
-    if (vx->vertexType() == xAOD::VxType::PriVtx) {
-      // check Primary vertices to see if there are some of good quality
-      AmgSymMatrix(3) vtx_err = vx->covariancePosition();
-      const double sigmaZSq = vtx_err(2, 2);
-      if (sigmaZSq >= 0.02)
-        ++nSplit;  // cut in mm^2
-      else
-        ++nPrimary;
-    }
-    // vertices that are not PV, note that dummy vertex probably will get
-    // assigned here
+     vtx_counter++;
+     if(vtx_counter>num_vtx_tot) break;
+
+    // check Primary vertices to see if there are some of good quality
+    AmgSymMatrix(3) vtx_err = vx->covariancePosition();
+    const double sigmaZSq = vtx_err(2, 2);
+    if (sigmaZSq >= 0.02)  // cut in mm^2
+      ++nSplit;
     else
-      ++nOther;
+      ++nPrimary;
   }
-  ATH_MSG_DEBUG("n primary " << nPrimary << ",   nSplit " << nSplit
-                             << ",  nOther " << nOther);
+  ATH_MSG_DEBUG("nPrimary " << nPrimary << ",   nSplit " << nSplit);
 
   // If all vertices were classified as split, then we consider one of them to
   // be a real vertex
@@ -325,26 +348,20 @@ bool HI::HIEventSelectionToolRun3::puOOVertexCuts(
 }
 
 float HI::HIEventSelectionToolRun3::zdcCutValue(
-    HI::IonDataType when, float fcalEt, HI::PileupVariation variation) const {
-  if (fcalEt > 100.0)
-    throw std::runtime_error(
-        std::to_string(fcalEt) +
-        " the energy that is given to zdcCutValue is well above 100 TeV?, "
-        "likely you call it not converting energy to TeV");
+    HI::IonDataType period, float fcalEt, HI::PileupVariation variation) const {
 
-  if (when == HI::IonDataType::PbPb2023) {
+  if (period == HI::IonDataType::PbPb2023) {
+    // the cut is expressed in TeV for 23 data
+    float fcalEtTeV = fcalEt * GeV / TeV;
 
-    auto cutFunction = [](float et) {
-      const static double a = 334.29, b = -20.39,
-                          c = -2.38;  // from ATL-COM-PHYS-2025-033
-      return a + b * et + c * et * et;
-    };
+    // float cut = cutFunction(fcalEtTeV);
+    if (fcalEtTeV <= 1.0)  // below 1 TeV use value at 1 TeV
+      fcalEtTeV = 1.0;
+    if (fcalEtTeV >= 4.0)  // above4 TeV use value at 4 TeV
+      fcalEtTeV = 1.0;
 
-    float cut = cutFunction(fcalEt);
-    if (fcalEt <= 1.0)  // below 1 TeV use flat
-      cut = cutFunction(1.0);
-    if (fcalEt >= 4.0)  // below 1 TeV use flat
-      cut = cutFunction(4.0);
+    int refbin =  m_ZDCEt_UpperCut_5Sigma_PbPb2023->FindFixBin(fcalEtTeV);
+    float cut = m_ZDCEt_UpperCut_5Sigma_PbPb2023->GetBinContent(refbin);
 
     if (variation == HI::PileupVariation::Tight) {
       cut *= 1.02;
@@ -354,36 +371,35 @@ float HI::HIEventSelectionToolRun3::zdcCutValue(
     }
     return cut;
   }
-  
-  //https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
-  //also See Figure 2.6 of https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
-  if (when == HI::IonDataType::OO2025) {
-    //*1e3 below to convert fcalEt from TeV to GeV
-    int refbin  = m_ZDCEt_UpperCut_5p5Sigma_OO->FindFixBin(fcalEt*1e3);
-    if(refbin<1) refbin=1;
 
-    //*1e3 below to convert Zdc value in histogram from TeV to GeV
-    return m_ZDCEt_UpperCut_5p5Sigma_OO->GetBinContent(refbin)*1e3;
+  // https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
+  // also See Figure 2.6 of
+  // https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
+  if (period == HI::IonDataType::OO2025) {
+    int refbin = m_ZDCEt_UpperCut_5p5Sigma_OO->FindFixBin(fcalEt);
+    if (refbin < 1)
+      refbin = 1;
+
+    return m_ZDCEt_UpperCut_5p5Sigma_OO->GetBinContent(refbin);
   }
 
-  //https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
-  //also See Figure 2.6 of https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
-  if(when == HI::IonDataType::NeNe2025){
-    //*1e3 below to convert fcalEt from TeV to GeV
-    int refbin  = m_ZDCEt_UpperCut_4p0Sigma_NeNe->FindFixBin(fcalEt*1e3);
-    if(refbin<1) refbin=1;
+  // https://atlas-heavy-ions.docs.cern.ch/analyzes/2025/
+  // also See Figure 2.6 of
+  // https://cds.cern.ch/record/2930965/files/ATL-COM-PHYS-2025-347.pdf
+  if (period == HI::IonDataType::NeNe2025) {
+    int refbin = m_ZDCEt_UpperCut_4p0Sigma_NeNe->FindFixBin(fcalEt);
+    if (refbin < 1)
+      refbin = 1;
 
-    //*1e3 below to convert Zdc value in histogram from TeV to GeV
-    return m_ZDCEt_UpperCut_4p0Sigma_NeNe->GetBinContent(refbin)*1e3;
+    return m_ZDCEt_UpperCut_4p0Sigma_NeNe->GetBinContent(refbin);
   }
 
-
-  throw std::runtime_error(std::string("period of id ") + HI::toString(when) +
-                           "is not handled");
+  throw std::runtime_error(
+      std::string("zdcCutValue needed in FCal vs ZDC E for period of id ") +
+      HI::toString(period) + " is not handled (yet)");
 
   return 0;
 }
-
 
 float HI::HIEventSelectionToolRun3::ntrkCutValue(HI::IonDataType, float,
                                                  HI::PileupVariation) const {
@@ -402,7 +418,7 @@ HI::IonDataType HI::HIEventSelectionToolRun3::runNumberToDataType(
                              " not handled by selection tool");
   if (run <= 367384)
     return HI::IonDataType::PbPb2018;
-  if (run <= 461633)
+  if (run <= 463427)
     return HI::IonDataType::PbPb2023;
   if (run <= 489691)
     return HI::IonDataType::PbPb2024_Shadowing;

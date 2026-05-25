@@ -3,8 +3,8 @@
 */
 
 #include "UserDatabase.h"
+#include "UserSession.h"
 #include "DatabaseHandler.h"
-#include "TechnologyDispatcher.h"
 #include "MicroSessionManager.h"
 #include "DatabaseRegistry.h"
 #include "PersistencySvc/DatabaseConnectionPolicy.h"
@@ -17,19 +17,15 @@
 
 static const std::string& emptyString = "";
 
-pool::PersistencySvc::UserDatabase::UserDatabase( pool::PersistencySvc::TechnologyDispatcher& technologyDispatcher,
-                                                  const pool::DatabaseConnectionPolicy& policy,
-                                                  IFileCatalog& catalog,
-                                                  pool::ITransaction& transaction,
-                                                  pool::PersistencySvc::DatabaseRegistry& registry,
+pool::UserDatabase::UserDatabase( pool::UserSession& session,
                                                   const std::string& name,
-                                                  pool::DatabaseSpecification::NameType nameType ):
+                                                  const pool::DatabaseSpecification::NameType nameType ):
   APRMessaging("PersistencySvc::UserDB"),                                                  
-  m_technologyDispatcher( technologyDispatcher ),
-  m_policy( policy ),
-  m_catalog( catalog ),
-  m_transaction( transaction ),
-  m_registry( registry ),
+  m_session( session ),
+  m_policy( session.defaultConnectionPolicy() ),
+  m_catalog( session.fileCatalog() ),
+  m_transactionType( session.transactionType() ),
+  m_registry( session.registry() ),
   m_name( name ),
   m_nameType( nameType ),
   m_technology( 0 ),
@@ -44,24 +40,22 @@ pool::PersistencySvc::UserDatabase::UserDatabase( pool::PersistencySvc::Technolo
 }
 
 
-pool::PersistencySvc::UserDatabase::~UserDatabase()
+pool::UserDatabase::~UserDatabase()
 {}
 
 
-pool::PersistencySvc::DatabaseHandler&
-pool::PersistencySvc::UserDatabase::databaseHandler()
+pool::DatabaseHandler&
+pool::UserDatabase::databaseHandler()
 {
   return *m_databaseHandler;
 }
 
 void
-pool::PersistencySvc::UserDatabase::connectForRead()
+pool::UserDatabase::connectForRead()
 {
-  if ( ( ! m_databaseHandler ) &&
-       m_transaction.isActive() ) {
+  if( !m_databaseHandler && m_transactionType != pool::ITransaction::INACTIVE ) {
     // Check if the database is already connected
-    if ( ! this->checkInRegistry() ) {
-
+    if( !checkInRegistry() ) {
       // It is not. Connect !
       switch( m_nameType ) {
       case pool::DatabaseSpecification::PFN:
@@ -91,9 +85,9 @@ pool::PersistencySvc::UserDatabase::connectForRead()
       };
 
       // Now we have all the usefull information to open the file.
-      pool::PersistencySvc::MicroSessionManager& sessionManager = m_technologyDispatcher.microSessionManager( m_technology );
+      pool::MicroSessionManager& sessionManager = m_session.microSessionManager( m_technology );
       long accessMode = pool::READ;
-      if ( m_transaction.type() == pool::ITransaction::UPDATE &&
+      if ( m_transactionType == pool::ITransaction::UPDATE &&
            m_policy.readMode() == pool::DatabaseConnectionPolicy::UPDATE ) {
         accessMode = pool::UPDATE;
       }
@@ -101,7 +95,7 @@ pool::PersistencySvc::UserDatabase::connectForRead()
       m_databaseHandler = m_registry.lookupByFID( m_the_fid );
       if( !m_databaseHandler ) {
          // still no luck - make a new connection
-         m_databaseHandler = sessionManager.connect( m_the_fid, m_the_pfn, accessMode );
+         m_databaseHandler = sessionManager.connect( m_transactionType, m_the_fid, m_the_pfn, accessMode );
       }
       if( m_databaseHandler ) {
         m_openMode = ( ( accessMode == pool::READ ) ? pool::IDatabase::READ : pool::IDatabase::UPDATE );
@@ -115,11 +109,10 @@ pool::PersistencySvc::UserDatabase::connectForRead()
 
 
 void
-pool::PersistencySvc::UserDatabase::connectForWrite()
+pool::UserDatabase::connectForWrite()
 {
-  if ( ( ! m_databaseHandler ) &&
-       m_transaction.isActive() ) {
-    if ( m_transaction.type() != pool::ITransaction::UPDATE ) {
+  if( !m_databaseHandler && m_transactionType != pool::ITransaction::INACTIVE ) {
+    if ( m_transactionType != pool::ITransaction::UPDATE ) {
       throw std::runtime_error( "Could not open a database for write outside an update transaction. (APR: \" UserDatabase::connectForWrite \" from \" PersistencySvc \")" );
     }
 
@@ -146,7 +139,7 @@ pool::PersistencySvc::UserDatabase::connectForWrite()
 	  pool::DbType dbType( m_technology );
 	  pool::DbType dbTypeMajor( dbType.majorType() );
 	  m_catalog.registerPFN( m_the_pfn.substr(0, m_the_pfn.find('?')), dbTypeMajor.storageName(), m_the_fid );
-          ATH_MSG_DEBUG("registered PFN: " << m_the_pfn << " with FID:" << m_the_fid);
+    ATH_MSG_DEBUG("registered PFN: " << m_the_pfn << " with FID:" << m_the_fid);
 	  dbRegistered = true;
 	  if( m_policy.writeModeForExisting() == pool::DatabaseConnectionPolicy::OVERWRITE ) {
 	     accessMode = pool::CREATE;
@@ -193,44 +186,43 @@ pool::PersistencySvc::UserDatabase::connectForWrite()
       };
 
       if( accessMode == pool::UPDATE
-          && m_policy.writeModeForNonExisting() == pool::DatabaseConnectionPolicy::CREATE ) {
-         accessMode = pool::UPDATE | pool::CREATE;
-      }
-      m_databaseHandler = m_technologyDispatcher.microSessionManager( m_technology ).connect( m_the_fid, m_the_pfn, accessMode );
-      if( !m_databaseHandler ) {
-	 if( dbRegistered ) {
-	    // creation failed, remove entry from the in-memory catalog
-	    m_catalog.deleteFID( m_the_fid );
-	 }
-	 throw std::runtime_error( "Could not connect to the file (APR: \" UserDatabase::connectForWrite \" from \" PersistencySvc \")" );
-      }
-      m_openMode = pool::IDatabase::UPDATE;
-      
-    } // Connection established
+        && m_policy.writeModeForNonExisting() == pool::DatabaseConnectionPolicy::CREATE ) {
+          accessMode = pool::UPDATE | pool::CREATE;
+        }
+        m_databaseHandler = m_session.microSessionManager( m_technology ).connect( m_transactionType, m_the_fid, m_the_pfn, accessMode );
+        if( !m_databaseHandler ) {
+          if( dbRegistered ) {
+            // creation failed, remove entry from the in-memory catalog
+            m_catalog.deleteFID( m_the_fid );
+          }
+          throw std::runtime_error( "Could not connect to the file (APR: \" UserDatabase::connectForWrite \" from \" PersistencySvc \")" );
+        }
+        m_openMode = pool::IDatabase::UPDATE;
+      } // Connection established
 
   } // Database handler retrieved
 }
 
 
 void
-pool::PersistencySvc::UserDatabase::disconnect()
+pool::UserDatabase::disconnect()
 {
   if ( m_databaseHandler ) {
-    m_technologyDispatcher.microSessionManager( m_technology ).disconnect( m_databaseHandler );
+    m_session.microSessionManager( m_technology ).disconnect( m_databaseHandler );
     m_openMode = pool::IDatabase::CLOSED;
   }
 }
 
 
 pool::IDatabase::OpenMode
-pool::PersistencySvc::UserDatabase::openMode() const
+pool::UserDatabase::openMode() const
 {
   return m_openMode;
 }
 
 
 const std::string&
-pool::PersistencySvc::UserDatabase::fid()
+pool::UserDatabase::fid()
 {
   if ( m_databaseHandler ) return m_databaseHandler->fid();
   else {
@@ -240,12 +232,11 @@ pool::PersistencySvc::UserDatabase::fid()
       if ( m_nameType == pool::DatabaseSpecification::PFN ) {
          std::string technology;
          m_catalog.lookupFileByPFN( m_name.substr(0, m_name.find('?')), m_the_fid, technology );
-         ATH_MSG_DEBUG("lookupPFN: " << m_name << " returned FID: '" << m_the_fid << "'" << " tech=" << technology);
+         ATH_MSG_DEBUG("lookupPFN: " << m_name << " returned FID: '" << m_the_fid << "' tech=" << technology);
          if ( ! m_the_fid.empty() ) {
             if( technology.empty() ) {
                m_nameType = DatabaseSpecification::LFN;
-               ATH_MSG_DEBUG("Retrying 'connect' using assumed PFN " << m_name
-                            << " as LFN (no tech found in PFC)" );
+               ATH_MSG_DEBUG("Retrying 'connect' using assumed PFN " << m_name << " as LFN (no tech found in PFC)" );
                return m_the_fid;
             }
             m_the_pfn = m_name;
@@ -253,15 +244,13 @@ pool::PersistencySvc::UserDatabase::fid()
             m_alreadyConnected = true;
          }
          else {
-           if( m_transaction.type() != pool::ITransaction::UPDATE ) { // Fetch the FID from the db itself !
+           if( m_transactionType != pool::ITransaction::UPDATE ) { // Fetch the FID from the db itself !
               if( !m_technologySet ) {
-                 ATH_MSG_DEBUG("Opening database '" << m_name 
-                              << "' with no catalog entry and no technology set - assuming ROOT storage" );
+                 ATH_MSG_DEBUG("Opening database '" << m_name << "' with no technology set");
                  m_technology = pool::ROOT_StorageType.type();
                  m_technologySet = true;
               }
-              pool::PersistencySvc::MicroSessionManager& sessionManager = m_technologyDispatcher.microSessionManager( m_technology );
-              m_the_fid = sessionManager.fidForPfn( m_name );
+              m_the_fid = m_session.microSessionManager( m_technology ).fidForPfn( m_name );
               if( ! m_the_fid.empty() ) {
                  // sanity check - verify that the FID is not registered in PFC under a different name
                  std::string  pfn, tech;
@@ -291,7 +280,7 @@ pool::PersistencySvc::UserDatabase::fid()
 
 
 const std::string&
-pool::PersistencySvc::UserDatabase::pfn()
+pool::UserDatabase::pfn()
 {
   if( m_databaseHandler )  return m_databaseHandler->pfn();
   if( m_nameType == pool::DatabaseSpecification::PFN )  return m_name;
@@ -320,7 +309,7 @@ pool::PersistencySvc::UserDatabase::pfn()
 
 
 bool
-pool::PersistencySvc::UserDatabase::setTechnology( long technology )
+pool::UserDatabase::setTechnology( long technology )
 {
   if ( m_alreadyConnected ) return false;
   else {
@@ -333,14 +322,14 @@ pool::PersistencySvc::UserDatabase::setTechnology( long technology )
 
 
 long
-pool::PersistencySvc::UserDatabase::technology() const
+pool::UserDatabase::technology() const
 {
   return m_technology;
 }
 
 
 std::vector< std::string >
-pool::PersistencySvc::UserDatabase::containers()
+pool::UserDatabase::containers()
 {
   std::vector< std::string > containers;
   if ( m_databaseHandler ) {
@@ -351,7 +340,7 @@ pool::PersistencySvc::UserDatabase::containers()
 
 
 pool::IContainer*
-pool::PersistencySvc::UserDatabase::containerHandle( const std::string& name )
+pool::UserDatabase::containerHandle( const std::string& name )
 {
   pool::IContainer* container = 0;
   if ( m_databaseHandler ) {
@@ -362,7 +351,7 @@ pool::PersistencySvc::UserDatabase::containerHandle( const std::string& name )
 
 
 bool
-pool::PersistencySvc::UserDatabase::checkInRegistry()
+pool::UserDatabase::checkInRegistry()
 {
   // Check first if the database is already connected.
   switch( m_nameType ) {
@@ -397,28 +386,28 @@ pool::PersistencySvc::UserDatabase::checkInRegistry()
 
 
 void
-pool::PersistencySvc::UserDatabase::setTechnologyIdentifier( const std::string& sTechnology )
+pool::UserDatabase::setTechnologyIdentifier( const std::string& sTechnology )
 {
   m_technology = pool::DbType::getType( sTechnology ).majorType();
 }
 
 
 const pool::ITechnologySpecificAttributes&
-pool::PersistencySvc::UserDatabase::technologySpecificAttributes() const
+pool::UserDatabase::technologySpecificAttributes() const
 {
   return static_cast< const pool::ITechnologySpecificAttributes& >( *this );
 }
 
 
 pool::ITechnologySpecificAttributes&
-pool::PersistencySvc::UserDatabase::technologySpecificAttributes()
+pool::UserDatabase::technologySpecificAttributes()
 {
   return static_cast< pool::ITechnologySpecificAttributes& >( *this );
 }
 
 
 bool
-pool::PersistencySvc::UserDatabase::attributeOfType( const std::string& attributeName,
+pool::UserDatabase::attributeOfType( const std::string& attributeName,
                                                      void* data,
                                                      const std::type_info& typeInfo,
                                                      const std::string& option )
@@ -429,7 +418,7 @@ pool::PersistencySvc::UserDatabase::attributeOfType( const std::string& attribut
 
 
 bool
-pool::PersistencySvc::UserDatabase::setAttributeOfType( const std::string& attributeName,
+pool::UserDatabase::setAttributeOfType( const std::string& attributeName,
                                                         const void* data,
                                                         const std::type_info& typeInfo,
                                                         const std::string& option )

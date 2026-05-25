@@ -193,7 +193,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
 
   // The covariance from already fitted track are too small and would result an incorect smoothing.
   // We scale up the input covaraiance to avoid this.
-  Acts::BoundSquareMatrix scaledCov = Acts::BoundSquareMatrix::Identity();
+  Acts::BoundMatrix scaledCov = Acts::BoundMatrix::Identity();
   for (int i=0; i<6; ++i) {
     double scale = m_option_seedCovarianceScale;
     (scaledCov)(i,i) = scale * initialParams.covariance().value()(i,i);
@@ -212,7 +212,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
   // Perform the fit
   auto result = m_fitter->fit(trackSourceLinks.begin(), trackSourceLinks.end(),
                               scaledInitialParams, kfOptions, tracks);
-  return m_ATLASConverterTool->convertFitResult(ctx, tracks, result,
+  return m_ATLASConverterTool->convertFitResult(ctx, result,
                                       Trk::TrackInfo::TrackFitter::KalmanFitter,
                                       detail::SourceLinkType::TrkMeasurement);
 }
@@ -260,7 +260,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
   // Perform the fit
   auto result = m_fitter->fit(trackSourceLinks.begin(), trackSourceLinks.end(),
                               initialParams, kfOptions, tracks);
-  return m_ATLASConverterTool->convertFitResult(ctx, tracks, result,
+  return m_ATLASConverterTool->convertFitResult(ctx, result,
                                                 Trk::TrackInfo::TrackFitter::KalmanFitter,
                                                 detail::SourceLinkType::TrkMeasurement);
 }
@@ -304,7 +304,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
     // Perform the fit
     auto result = m_fitter->fit(trackSourceLinks.begin(), trackSourceLinks.end(),
                                 initialParams, kfOptions, tracks);
-    return m_ATLASConverterTool->convertFitResult(ctx, tracks, result,
+    return m_ATLASConverterTool->convertFitResult(ctx, result,
                                                   Trk::TrackInfo::TrackFitter::KalmanFitter,
                                                   detail::SourceLinkType::TrkPrepRawData);
 }
@@ -426,7 +426,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
   // Perform the fit
   auto result = m_fitter->fit(trackSourceLinks.begin(), trackSourceLinks.end(),
                               initialParams, kfOptions, tracks);
-  return m_ATLASConverterTool->convertFitResult(ctx, tracks, result,
+  return m_ATLASConverterTool->convertFitResult(ctx, result,
                                                 Trk::TrackInfo::TrackFitter::KalmanFitter,
                                                 detail::SourceLinkType::TrkMeasurement);
 }
@@ -500,7 +500,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
 
   // The covariance from already fitted track are too small and would result an incorect smoothing.
   // We scale up the input covaraiance to avoid this.
-  Acts::BoundSquareMatrix scaledCov = Acts::BoundSquareMatrix::Identity();
+  Acts::BoundMatrix scaledCov = Acts::BoundMatrix::Identity();
   for (int i=0; i<6; ++i) {
     double scale = m_option_seedCovarianceScale;
     (scaledCov)(i,i) = scale * initialParams.covariance().value()(i,i);
@@ -519,7 +519,7 @@ KalmanFitterTool::fit(const EventContext& ctx,
   // Perform the fit
   auto result = m_fitter->fit(trackSourceLinks.begin(), trackSourceLinks.end(),
                               scaledInitialParams, kfOptions, tracks);
-  return m_ATLASConverterTool->convertFitResult(ctx, tracks, result,
+  return m_ATLASConverterTool->convertFitResult(ctx, result,
                                                 Trk::TrackInfo::TrackFitter::KalmanFitter,
                                                 detail::SourceLinkType::TrkMeasurement);
 }

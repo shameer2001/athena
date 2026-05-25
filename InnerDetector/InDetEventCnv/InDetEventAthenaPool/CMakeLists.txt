@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2024 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 # Declare the package name:
 atlas_subdir( InDetEventAthenaPool )
@@ -14,7 +14,8 @@ atlas_add_library( InDetEventAthenaPool
    InDetLowBetaInfo InDetPrepRawData SCT_ConditionsData TrkTrack )
 
 atlas_add_poolcnv_library( InDetEventAthenaPoolPoolCnv
-   FILES InDetRawData/PixelRDO_Container.h InDetRawData/SCT_RDO_Container.h
+   FILES InDetRawData/PixelRDO_Container.h InDetRawData/SCT_RDO_Container.h InDetRawData/PhaseIIPixelRawDataContainer.h
+   InDetRawData/PhaseIIStripRawDataContainer.h
    InDetRawData/TRT_RDO_Container.h InDetPrepRawData/TRT_DriftCircleContainer.h
    InDetPrepRawData/PixelClusterContainer.h
    InDetPrepRawData/SCT_ClusterContainer.h
@@ -58,12 +59,14 @@ foreach( name
          InDetSimDataCollectionCnv_p4_test
          TRT_LoLumRawDataContainerCnv_p1_test
          TRT_LoLumRawDataContainerCnv_p2_test
-         TRT_LoLumRawDataContainerCnv_p3_test )
+         TRT_LoLumRawDataContainerCnv_p3_test
+         PhaseIIPixelRawDataContainerCnv_test
+         )
 
    atlas_add_test( ${name}
       SOURCES test/${name}.cxx
       LINK_LIBRARIES
-      AtlasHepMCLib IdDict IdDictParser InDetEventAthenaPool TruthUtils TestTools CxxUtils
+      AtlasHepMCLib IdDict IdDictParser InDetEventAthenaPool TruthUtils TestTools CxxUtils PersistentDataModel
       ENVIRONMENT "JOBOPTSEARCHPATH=${CMAKE_CURRENT_SOURCE_DIR}/share"
       POST_EXEC_SCRIPT nopost.sh )
    set_target_properties ( InDetEventAthenaPool_${name} PROPERTIES ENABLE_EXPORTS True )

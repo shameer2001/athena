@@ -1,0 +1,79 @@
+ActsPixelClusterizationAlg                                        INFO Clusterization statistics
+|----------|------------|
+| RDOs     |    3442033 |
+| Clusters |    1164869 |
+|----------|------------|
+ActsStripClusterizationAlg                                        INFO Clusterization statistics
+|----------|------------|
+| RDOs     |    4642935 |
+| Clusters |    1116636 |
+|----------|------------|
+ActsPLRClusterizationAlg                                          INFO Clusterization statistics
+|----------|------------|
+| RDOs     |      43518 |
+| Clusters |       4739 |
+|----------|------------|
+ActsPixelSpacePointFormationAlg                                   INFO Space Point Formation statistics
+|--------------|------------|
+| Clusters     |    1164869 |
+| Space Points |    1164869 |
+|--------------|------------|
+ActsPixelSeedingAlg                                               INFO Seed statistics
+|-------------|------------|
+| Spacepoints |    1164869 |
+| Seeds       |      18057 |
+|-------------|------------|
+ActsTrackFindingAlg                                               INFO statistics
+|-----------------------------------|------------|------------|
+|                           All eta | PPP        | ALL        |
+|-----------------------------------|------------|------------|
+| Input seeds                       |      18057 |      18057 |
+| No track parameters               |          0 |          0 |
+| Used   seeds                      |      15657 |      15657 |
+| Cannot find track                 |       3632 |       3632 |
+| Duplicate seeds                   |       2400 |       2400 |
+| Initial param estimation failed   |          0 |          0 |
+| CKF tracks                        |      12025 |      12025 |
+| Rejected refined parameters       |          0 |          0 |
+| selected tracks                   |      10134 |      10134 |
+| Stopped tracks reaching max holes |       3632 |       3632 |
+| Seeds with more than one branch   |          0 |          0 |
+| Tracks failing second CKF         |          4 |          4 |
+| Stopped tracks below pT cut       |          0 |          0 |
+| Stopped tracks above max eta      |          0 |          0 |
+| Total shared hits                 |       1502 |       1502 |
+| Total forced measurements         |      93880 |      93880 |
+| resolved tracks                   |      10075 |      10075 |
+|-----------------------------------|------------|------------|
+ActsTrackFindingAlg                                               INFO Ratios
+|-------------------------------------------|------------|------------|
+|                                           | PPP        | ALL        |
+|-------------------------------------------|------------|------------|
+| failed / seeds                            |   0.201141 |   0.201141 |
+| duplication / seeds                       |   0.132912 |   0.132912 |
+| Rejected refined params / seeds           |          0 |          0 |
+| selected / CKF tracks                     |   0.842744 |   0.842744 |
+| selected tracks / used seeds              |    0.64725 |    0.64725 |
+| resolved / selected tracks                |   0.994178 |   0.994178 |
+| resolved tracks / used seeds              |   0.643482 |   0.643482 |
+| branched tracks / used seeds              |          0 |          0 |
+| no 2nd CKF / CKF tracks                   | 0.00033264 | 0.00033264 |
+| shared hits / CKF tracks                  |   0.124906 |   0.124906 |
+| forced measurements / used seeds          |    5.99604 |    5.99604 |
+|-------------------------------------------|------------|------------|
+| resolved tracks / used seeds     0.0- 0.5 |   0.463558 |   0.463558 |
+|                                  0.5- 1.0 |   0.477049 |   0.477049 |
+|                                  1.0- 1.5 |   0.421569 |   0.421569 |
+|                                  1.5- 2.0 |   0.540423 |   0.540423 |
+|                                  2.0- 2.5 |   0.695507 |   0.695507 |
+|                                  2.5- 3.0 |   0.805707 |   0.805707 |
+|                                  3.0- 3.5 |   0.880978 |   0.880978 |
+|                                  3.5-+inf |    0.78773 |    0.78773 |
+|-------------------------------------------|------------|------------|
+ActsPrdAssociationAlg                                             INFO Prd Map statistics
+|-----------------------|------------|
+| N. Tracks             |      10075 |
+| N. Pixel Measurements |     111500 |
+| N. Strip Measurements |      36815 |
+| N. Hgtd Measurements  |          0 |
+|-----------------------|------------|

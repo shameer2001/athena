@@ -24,30 +24,49 @@ class HIEventSelectionToolRun3 : public virtual HI::IHIEventSelectionToolRun3,
   virtual StatusCode initialize() override;
   virtual bool noDetectorError(const xAOD::EventInfo* eventInfo) const override;
 
-  virtual bool puZDCvsFCal(HI::IonDataType when,
-                           const xAOD::HIEventShapeContainer* es,
-                           const xAOD::ZdcModuleContainer* zdcModules,
-                           HI::PileupVariation variation) const override;
+  virtual bool noPUZDCvsFCal(HI::IonDataType period,
+                             const xAOD::HIEventShapeContainer* es,
+                             const xAOD::ZdcModuleContainer* zdcModules,
+                             HI::PileupVariation variation) const override;
 
-  virtual bool puZDCvsFCal(
+  virtual float fcalEt(HI::IonDataType period,
+                       const xAOD::HIEventShapeContainer* es) const override;
+
+  virtual float zdcE(HI::IonDataType period,
+                     const xAOD::ZdcModuleContainer* zdcModules) const override;
+
+  virtual bool noPUZDCvsFCal(
       IonDataType dataType, float fcalEt, float zdcE,
       PileupVariation variation = PileupVariation::Nominal) const override;
 
-  virtual bool puFCalVsNtracks(
+  virtual bool noPUFCalVsNtracks(
       IonDataType dataType, const xAOD::HIEventShapeContainer* es,
       const xAOD::TrackParticleContainer* tracks,
       const xAOD::VertexContainer* vertices,
       PileupVariation variation = PileupVariation::Nominal) const override;
 
-  virtual bool puFCalVsNtracks(
+  virtual int nTrk(HI::IonDataType dataType,
+                   const xAOD::TrackParticleContainer* tracks,
+                   const xAOD::VertexContainer* vertices,
+                   const double min_pt_cut=-1
+                  ) const override;
+
+  virtual bool noPUFCalVsNtracks(
       IonDataType dataType, float fcalEt, int ntrk,
       PileupVariation variation = PileupVariation::Nominal) const override;
 
-  virtual bool puFCalVsZDC(
-      IonDataType dataType, float fcalEt, float presamplerA, float presamplerC,
+  virtual bool noPUZDCPresampler(HI::IonDataType period,
+                                 const xAOD::ZdcModuleContainer* zdcModules,
+                                 HI::PileupVariation variation) const override;
+
+  virtual bool noPUZDCPresampler(
+      IonDataType dataType, float presamplerA, float presamplerC,
       PileupVariation variation = PileupVariation::Nominal) const override;
 
-  virtual bool puOOVertexCuts(
+  virtual std::pair<float, float> ZDCPresamplerAmps(
+      const xAOD::ZdcModuleContainer* zdcModules) const override;
+
+  virtual bool noPUOOVertexCuts(
       IonDataType dataType,
       const xAOD::VertexContainer* vertices) const override;
 
@@ -60,8 +79,10 @@ class HIEventSelectionToolRun3 : public virtual HI::IHIEventSelectionToolRun3,
   ToolHandle<InDet::IInDetTrackSelectionTool> m_trackSelectionTool{
       this, "TrackSelectionTool", "", ""};
 
-  std::unique_ptr<TH1D> m_ZDCEt_UpperCut_5p5Sigma_OO  ;
+  std::unique_ptr<TH1D> m_ZDCEt_UpperCut_5p5Sigma_OO;
   std::unique_ptr<TH1D> m_ZDCEt_UpperCut_4p0Sigma_NeNe;
+  std::unique_ptr<TH1D> m_ZDCEt_UpperCut_5Sigma_PbPb2023;
+
   float zdcCutValue(IonDataType, float fcalEt, PileupVariation) const;
 
   float ntrkCutValue(IonDataType, float fcalEt, PileupVariation) const;

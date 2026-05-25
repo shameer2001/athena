@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 // This source file implements all of the functions related to Jets
@@ -105,12 +105,21 @@ namespace ST {
         ATH_MSG_DEBUG("Retrieve jet collection: " << jetkey_tmp);
         ATH_CHECK( evtStore()->retrieve(jets, jetkey_tmp) );
       }
-      std::pair<xAOD::JetContainer*, xAOD::ShallowAuxContainer*> shallowcopy = xAOD::shallowCopyContainer(*jets);
-      copy = shallowcopy.first;
-      copyaux = shallowcopy.second;
+      xAOD::ShallowCopyResult_t<xAOD::JetContainer> shallowcopy = xAOD::shallowCopy(*jets);
+      copy = shallowcopy.first.get();
+      copyaux = shallowcopy.second.get();
       bool setLinks = xAOD::setOriginalObjectLink(*jets, *copy);
       if (!setLinks) {
         ATH_MSG_WARNING("Failed to set original object links on " << jetkey_tmp);
+      }
+      if (recordSG) {
+        std::string auxname = copyaux->name();
+        if (auxname.compare("UNKNOWN")==0) copyaux->setName(std::string("STCalib" + jetkey_tmp + m_currentSyst.name() + "AuxCopy").c_str());
+        ATH_CHECK( evtStore()->record(std::move(shallowcopy.first), "STCalib" + jetkey_tmp + m_currentSyst.name()) );
+        ATH_CHECK( evtStore()->record(std::move(shallowcopy.second), "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
+      } else {
+        ATH_MSG_ERROR("Shallow copy not recorded in StoreGate!");
+        return StatusCode::FAILURE;
       }
     } else { // use the user-supplied collection instead
       ATH_MSG_DEBUG("Not retrieving jet collecton, using existing one provided by user");
@@ -157,12 +166,7 @@ namespace ST {
       this->IsSignalJet(*jet, m_jetPt, m_jetEta);
       if (!isData())this->IsTruthBJet(*jet);
     }
-    if (recordSG) {
-      std::string auxname = copyaux->name();
-      if (auxname.compare("UNKNOWN")==0) copyaux->setName(std::string("STCalib" + jetkey_tmp + m_currentSyst.name() + "AuxCopy").c_str());
-      ATH_CHECK( evtStore()->record(copy, "STCalib" + jetkey_tmp + m_currentSyst.name()) );
-      ATH_CHECK( evtStore()->record(copyaux, "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
-    }
+
     return StatusCode::SUCCESS;
   }
 
@@ -196,12 +200,19 @@ namespace ST {
         ATH_MSG_DEBUG("Retrieve jet collection: " << jetkey_tmp);
         ATH_CHECK( evtStore()->retrieve(jets, jetkey_tmp) );
       }
-      std::pair<xAOD::JetContainer*, xAOD::ShallowAuxContainer*> shallowcopy = xAOD::shallowCopyContainer(*jets);
-      copy = shallowcopy.first;
-      copyaux = shallowcopy.second;
+      xAOD::ShallowCopyResult_t<xAOD::JetContainer> shallowcopy = xAOD::shallowCopy(*jets);
+      copy = shallowcopy.first.get();
+      copyaux = shallowcopy.second.get();
       bool setLinks = xAOD::setOriginalObjectLink(*jets, *copy);
       if (!setLinks) {
         ATH_MSG_WARNING("Failed to set original object links on " << jetkey_tmp);
+      }
+      if (recordSG) {
+        ATH_CHECK( evtStore()->record(std::move(shallowcopy.first), "STCalib" + jetkey_tmp + m_currentSyst.name()) );
+        ATH_CHECK( evtStore()->record(std::move(shallowcopy.second), "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
+      } else {
+        ATH_MSG_ERROR("Shallow copy not recorded in StoreGate!");
+        return StatusCode::FAILURE;
       }
     } else { // use the user-supplied collection instead
       ATH_MSG_DEBUG("Not retrieving jet collection, using existing one provided by user");
@@ -232,10 +243,7 @@ namespace ST {
           }
         }
     }
-    if (recordSG) {
-      ATH_CHECK( evtStore()->record(copy, "STCalib" + jetkey_tmp + m_currentSyst.name()) );
-      ATH_CHECK( evtStore()->record(copyaux, "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
-    }
+
     return StatusCode::SUCCESS;
   }
 
@@ -266,12 +274,19 @@ namespace ST {
         ATH_CHECK( evtStore()->retrieve(jets, jetkey_tmp) );
       }
 
-      std::pair<xAOD::JetContainer*, xAOD::ShallowAuxContainer*> shallowcopy = xAOD::shallowCopyContainer(*jets);
-      copy = shallowcopy.first;
-      copyaux = shallowcopy.second;
+      xAOD::ShallowCopyResult_t<xAOD::JetContainer> shallowcopy = xAOD::shallowCopy(*jets);
+      copy = shallowcopy.first.get();
+      copyaux = shallowcopy.second.get();
       bool setLinks = xAOD::setOriginalObjectLink(*jets, *copy);
       if (!setLinks) {
         ATH_MSG_WARNING("Failed to set original object links on " << jetkey_tmp);
+      }
+      if (recordSG) {
+        ATH_CHECK( evtStore()->record(std::move(shallowcopy.first), "STCalib" + jetkey_tmp + m_currentSyst.name()) );
+        ATH_CHECK( evtStore()->record(std::move(shallowcopy.second), "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
+      } else {
+        ATH_MSG_ERROR("Shallow copy not recorded in StoreGate!");
+        return StatusCode::FAILURE;
       }
     } else { // use the user-supplied collection instead
       ATH_MSG_DEBUG("Not retrieving jet collection, using existing one provided by user");
@@ -298,8 +313,13 @@ namespace ST {
     }
 
 
-    for (const auto jet : *copy) {
+    // apply boosted jet taggers
+    if (!m_WtagConfig.empty())
+      ATH_CHECK(m_WTaggerTool->decorate(*copy));
+    if (!m_ZtagConfig.empty())
+      ATH_CHECK(m_ZTaggerTool->decorate(*copy));
 
+    for (const auto jet : *copy) {
       ATH_CHECK( this->FillJet(*jet, true, true, doLargeRdecorations) );
       //
       //  For OR, selected if it passed cuts
@@ -310,10 +330,7 @@ namespace ST {
         dec_selected(*jet) = 0;
       }
     }
-    if (recordSG) {
-      ATH_CHECK( evtStore()->record(copy, "STCalib" + jetkey_tmp + m_currentSyst.name()) );
-      ATH_CHECK( evtStore()->record(copyaux, "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
-    }
+
     return StatusCode::SUCCESS;
   }
 
@@ -330,9 +347,9 @@ namespace ST {
       jetkey_tmp = m_defaultJets;
     }
 
-    std::pair<xAOD::JetContainer*, xAOD::ShallowAuxContainer*> shallowcopy = xAOD::shallowCopyContainer(calibjets);
-    copy = shallowcopy.first;
-    copyaux = shallowcopy.second;
+    xAOD::ShallowCopyResult_t<xAOD::JetContainer> shallowcopy = xAOD::shallowCopy(calibjets);
+    copy = shallowcopy.first.get();
+    copyaux = shallowcopy.second.get();
 
     bool setLinks = xAOD::setOriginalObjectLink(calibjets, *copy);
     if (!setLinks) {
@@ -374,8 +391,11 @@ namespace ST {
       if (!isData())this->IsTruthBJet(*jet);
     }
     if (recordSG) {
-      ATH_CHECK( evtStore()->record(copy, "STCalib" + jetkey_tmp + m_currentSyst.name()) );
-      ATH_CHECK( evtStore()->record(copyaux, "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
+      ATH_CHECK( evtStore()->record(std::move(shallowcopy.first), "STCalib" + jetkey_tmp + m_currentSyst.name()) );
+      ATH_CHECK( evtStore()->record(std::move(shallowcopy.second), "STCalib" + jetkey_tmp + m_currentSyst.name() + "Aux.") );
+    } else {
+      ATH_MSG_ERROR("Shallow copy not recorded in StoreGate!");
+      return StatusCode::FAILURE;
     }
     return StatusCode::SUCCESS;
   }
@@ -414,7 +434,6 @@ namespace ST {
 
           // Retrieve large-R tagging results for W/Z/top
           if (!m_WtagConfig.empty()) {
-            ATH_CHECK(m_WTaggerTool->tag(input));
             // Only tag jets if they are inside the kinematic range
             if ( !acc_wValidKinRange(input) ) {
               ATH_MSG_VERBOSE("Large-R W candidate jet outside of recommended tagging range. Will set score to 0.");
@@ -423,7 +442,6 @@ namespace ST {
             else dec_wtagged(input) = acc_wtagged(input);
           }
           if (!m_ZtagConfig.empty()) {
-            ATH_CHECK(m_ZTaggerTool->tag(input));
             // Only tag jets if they are inside the kinematic range
             if ( !acc_zValidKinRange(input) ) {
               ATH_MSG_VERBOSE("Large-R Z candidate jet outside of recommended tagging range. Will set score to 0.");

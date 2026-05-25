@@ -1,7 +1,6 @@
 /*
-  Copyright (C) 2002-2024 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
-
 #ifndef MEASUREMENTCALIBRATOR2_H
 #define MEASUREMENTCALIBRATOR2_H
 
@@ -14,7 +13,7 @@
 #include "xAODInDetMeasurement/HGTDCluster.h"
 
 #include "Acts/EventData/MultiTrajectory.hpp"
-#include "Acts/EventData/TrackParameters.hpp"
+#include "Acts/EventData/BoundTrackParameters.hpp"
 #include "Acts/Geometry/GeometryIdentifier.hpp"
 #include "Acts/Surfaces/Surface.hpp"
 #include "Acts/Surfaces/SurfaceBounds.hpp"
@@ -23,7 +22,11 @@
 #include <Eigen/Core>
 
 #include "ActsGeometry/ATLASSourceLink.h"
-#include "ActsToolInterfaces/IOnBoundStateCalibratorTool.h"
+#include "ActsToolInterfaces/IPixelOnBoundStateCalibratorTool.h"
+#include "ActsToolInterfaces/IStripOnBoundStateCalibratorTool.h"
+#include "ActsToolInterfaces/IHGTDOnBoundStateCalibratorTool.h"
+
+#include "boost/container/static_vector.hpp"
 
 #include <stdexcept>
 #include <string>
@@ -98,6 +101,7 @@ namespace ActsTrk {
       };
    };
 
+
    struct MeasurementCalibrator {
       using PixelPos = xAOD::MeasVector<2>;
       using PixelCov = xAOD::MeasMatrix<2>;
@@ -105,6 +109,7 @@ namespace ActsTrk {
       using PixelCalibrator = Acts::Delegate<
          std::pair<PixelPos, PixelCov>(const Acts::GeometryContext&,
                                        const Acts::CalibrationContext&,
+                                       const Acts::Surface&,
                                        const xAOD::PixelCluster &,
                                        const Acts::BoundTrackParameters &)>;
 
@@ -113,6 +118,7 @@ namespace ActsTrk {
       using StripCalibrator = Acts::Delegate<
          std::pair<StripPos, StripCov>(const Acts::GeometryContext&,
                                        const Acts::CalibrationContext&,
+                                       const Acts::Surface&,
                                        const xAOD::StripCluster &,
                                        const Acts::BoundTrackParameters &)>;
       using hgtdPos = xAOD::MeasVector<3>;
@@ -120,6 +126,7 @@ namespace ActsTrk {
       using HGTDCalibrator = Acts::Delegate<
          std::pair<hgtdPos, hgtdCov>(const Acts::GeometryContext&,
                                        const Acts::CalibrationContext&,
+                                       const Acts::Surface&,
                                        const xAOD::HGTDCluster &,
                                        const Acts::BoundTrackParameters &)>;
 
@@ -129,40 +136,37 @@ namespace ActsTrk {
       PixelCalibrator pixel_preCalibrator;
       StripCalibrator strip_preCalibrator;
       HGTDCalibrator hgtd_preCalibrator;
+      boost::container::static_vector<std::unique_ptr<ClusterCalibratorBase >, 3> m_calibrators;
 
-      MeasurementCalibrator(const IOnBoundStateCalibratorTool *pixelCalibratorTool,
-                            const IOnBoundStateCalibratorTool *stripCalibratorTool,
-                            const IOnBoundStateCalibratorTool *hgtdCalibratorTool)
+      template <typename T_CalibratorTool, typename T_Delegate>
+      void connect(const EventContext &ctx,
+                   const T_CalibratorTool *calibrator_tool,
+                   T_Delegate &pre_calibrator,
+                   T_Delegate &post_calibrator) {
+         bool calibrate_after_measurement_selection=true;
+         if (calibrator_tool) {
+            calibrate_after_measurement_selection = calibrator_tool->calibrateAfterMeasurementSelection();
+            auto calibrator = calibrator_tool->create(ctx);
+            calibrator->connectCalibrator( calibrate_after_measurement_selection ?
+                                           post_calibrator : pre_calibrator );
+            m_calibrators.push_back(std::move(calibrator));
+         }
+         if (calibrate_after_measurement_selection) {
+            using CalibratorBase_t = typename decltype( calibrator_tool->create(ctx) )::element_type;
+            pre_calibrator.template connect<&MeasurementCalibrator::passthrough<CalibratorBase_t::ClusterDIM,
+                                                                                typename CalibratorBase_t::ClusterType>>(this);
+         }
+      }
+
+      MeasurementCalibrator(const EventContext &ctx,
+                            const IPixelOnBoundStateCalibratorTool *pixelCalibratorTool,
+                            const IStripOnBoundStateCalibratorTool *stripCalibratorTool,
+                            const IHGTDOnBoundStateCalibratorTool *hgtdCalibratorTool)
       {
-
-         if (pixelCalibratorTool) {
-             bool calibrate_after_measurement_selection = pixelCalibratorTool->calibrateAfterMeasurementSelection();
-             pixelCalibratorTool->connectPixelCalibrator( calibrate_after_measurement_selection ?
-                                                          pixel_postCalibrator : pixel_preCalibrator );
-             if (calibrate_after_measurement_selection)
-                pixel_preCalibrator.template connect<&MeasurementCalibrator::passthrough<2, xAOD::PixelCluster>>(this);
-          } else
-             pixel_preCalibrator.template connect<&MeasurementCalibrator::passthrough<2, xAOD::PixelCluster>>(this);
-
-          if (stripCalibratorTool) {
-             bool calibrate_after_measurement_selection = stripCalibratorTool->calibrateAfterMeasurementSelection();
-             stripCalibratorTool->connectStripCalibrator( calibrate_after_measurement_selection ?
-                                                          strip_postCalibrator : strip_preCalibrator );
-             if (calibrate_after_measurement_selection)
-                strip_preCalibrator.template connect<&MeasurementCalibrator::passthrough<1, xAOD::StripCluster>>(this);
-          } else
-             strip_preCalibrator.template connect<&MeasurementCalibrator::passthrough<1, xAOD::StripCluster>>(this);
-
-
-          if (hgtdCalibratorTool) {
-             bool calibrate_after_measurement_selection = hgtdCalibratorTool->calibrateAfterMeasurementSelection();
-             hgtdCalibratorTool->connectHGTDCalibrator( calibrate_after_measurement_selection ?
-                                                        hgtd_postCalibrator : hgtd_preCalibrator );
-             if(calibrate_after_measurement_selection)
-                hgtd_preCalibrator.template connect<&MeasurementCalibrator::passthrough<3, xAOD::HGTDCluster>>(this);
-          } else
-             hgtd_preCalibrator.template connect<&MeasurementCalibrator::passthrough<3, xAOD::HGTDCluster>>(this);
-
+         assert( m_calibrators.capacity() >= 3); // if capacity was constexpr should turn into static_assert
+         connect(ctx,pixelCalibratorTool,pixel_preCalibrator,pixel_postCalibrator);
+         connect(ctx,stripCalibratorTool,strip_preCalibrator,strip_postCalibrator);
+         connect(ctx,hgtdCalibratorTool, hgtd_preCalibrator, hgtd_postCalibrator);
       }
 
       const PixelCalibrator &pixelPostCalibrator() const  { return pixel_postCalibrator; }
@@ -177,6 +181,7 @@ namespace ActsTrk {
       std::pair<xAOD::MeasVector<Dim>, xAOD::MeasMatrix<Dim>>
       passthrough([[maybe_unused]] const Acts::GeometryContext& gctx,
                   [[maybe_unused]] const Acts::CalibrationContext& cctx,
+                  [[maybe_unused]] const Acts::Surface& surface,
                   const Cluster &cluster,
                   const Acts::BoundTrackParameters &) const
       {

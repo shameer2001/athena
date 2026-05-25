@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 #include "src/StripClusterTruthDecoratorAlg.h"
@@ -8,6 +8,7 @@
 #include "StoreGate/ReadDecorHandle.h"
 #include "ActsEvent/TrackContainer.h"
 #include "ActsGeometry/ATLASSourceLink.h"
+#include "ActsEvent/Decoration.h"
 
 namespace ActsTrk {
 
@@ -126,11 +127,12 @@ namespace ActsTrk {
 	return StatusCode::FAILURE;
       }
       
-      const std::vector<Identifier> rdoList = cluster->rdoList();
+      SG::ConstAccessor<SG::JaggedVecElt<Identifier::value_type> >::element_type
+         rdoList = cluster->rdoList();
       std::vector< std::uint64_t > rdoIdentifierList;
       rdoIdentifierList.reserve(rdoList.size());
-      for( const Identifier& hitIdentifier : rdoList ){
-	rdoIdentifierList.push_back( hitIdentifier.get_compact() );
+      for( Identifier::value_type hitIdentifierValue : rdoList ){
+	rdoIdentifierList.push_back( hitIdentifierValue );
       }
     
       //Set Identifier
@@ -219,7 +221,6 @@ StatusCode StripClusterTruthDecoratorAlg::labelMeasurementToKeep(const EventCont
   }
   labels.resize(clusters.size(), false);
 
-   static const SG::ConstAccessor< ElementLink<ActsTrk::TrackContainer> > decorator_trackLink("actsTrack");
    
   // get the tracks
   for (const SG::ReadHandleKey<xAOD::TrackParticleContainer>& trackParticlesKey : m_trackParticlesKey) {
@@ -228,12 +229,8 @@ StatusCode StripClusterTruthDecoratorAlg::labelMeasurementToKeep(const EventCont
     const xAOD::TrackParticleContainer* trackParticles = trackParticleHandle.cptr();
     
     for (const xAOD::TrackParticle* trackParticle : *trackParticles) {
-      // Get the ACTS track object
-      ATH_CHECK( decorator_trackLink.isAvailable(*trackParticle) );
-      ElementLink<ActsTrk::TrackContainer> trackLink = decorator_trackLink(*trackParticle);
-      ATH_CHECK(trackLink.isValid());
       
-      std::optional<ActsTrk::TrackContainer::ConstTrackProxy> optional_track = *trackLink;
+      std::optional<ActsTrk::TrackContainer::ConstTrackProxy> optional_track = getActsTrack(*trackParticle);
       if ( not optional_track.has_value() ) {
 	ATH_MSG_ERROR("Invalid track link for particle  " << trackParticle->index());
 	return StatusCode::FAILURE;

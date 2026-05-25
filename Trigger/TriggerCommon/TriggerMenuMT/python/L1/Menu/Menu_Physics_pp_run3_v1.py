@@ -177,11 +177,12 @@ def defineMenu():
         'L1_3jJ40p0ETA25',
         # new calo
         'L1_gXEJWOJ60', 'L1_gXEJWOJ70', 'L1_gXEJWOJ80', 'L1_gXEJWOJ100', 'L1_gXEJWOJ110', 'L1_gXEJWOJ120', 'L1_gXEJWOJ500',
+        'L1_gXENC100', 'L1_gXENC110',
         'L1_gTE200',
         'L1_gMHT500',
 
         'L1_jXE60', 'L1_jXE70', 'L1_jXE80', 'L1_jXE90', 'L1_jXE100', 'L1_jXE110', 'L1_jXE120', 'L1_jXE500', 
-        'L1_jXEC100', 'L1_jTE200', 'L1_jTEC200', 'L1_jTEFWD100', 'L1_jTEFWDA100', 'L1_jTEFWDC100',
+        'L1_jXEC100', 'L1_jTE200', 'L1_jTEC200', 'L1_jTEFWD100',
 
         # Combination of jXE, gXE
         'L1_cXE100', 'L1_cXE110',
@@ -213,6 +214,7 @@ def defineMenu():
         # high-priority (low mu)
         'L1_AFP_NSA_BGRP12', 'L1_AFP_NSC_BGRP12', 
         'L1_AFP_A','L1_AFP_C', 'L1_AFP_A_AND_C', 'L1_AFP_A_AND_C_TOF',
+        'L1_AFP_A_AND_C_TOF_jJ20',
         'L1_AFP_A_OR_C_jJ30', 'L1_AFP_A_AND_C_jJ30',
         'L1_MU5VF_AFP_A_OR_C', 'L1_MU5VF_AFP_A_AND_C',
         'L1_eEM9_AFP_A_OR_C', 'L1_eEM9_AFP_A_AND_C',

@@ -1,4 +1,4 @@
-# Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+# Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 
 # Declare the package name:
 atlas_subdir( AthenaServices )
@@ -73,8 +73,9 @@ atlas_add_test( MetaDataSvc_test
    SOURCES test/MetaDataSvc_test.cxx src/MetaDataSvc.cxx src/OutputStreamSequencerSvc.cxx
    INCLUDE_DIRS ${Boost_INCLUDE_DIRS} ${ROOT_INCLUDE_DIRS}
    LINK_LIBRARIES ${ROOT_LIBRARIES} TestTools AthenaKernel CxxUtils GaudiKernel
-                  StoreGateLib PersistencySvc AthenaBaseComps RootAuxDynIOHeaders PersistentDataModel SGTools Boost::unit_test_framework
-   POST_EXEC_SCRIPT nopost.sh)
+                  StoreGateLib AthenaBaseComps RootAuxDynIOHeaders PersistentDataModel SGTools Boost::unit_test_framework
+   LOG_IGNORE_PATTERN "ERROR Unable to get|ERROR Failing|ERROR Unable to call|tool->endInputFile|Cannot create proxy|FAILURE: addProxyToInputMetaDataStore"
+   POST_EXEC_SCRIPT noerror.sh)
 
 atlas_add_test( AthTPCnvSvc
    SCRIPT test/AthTPCnvSvc_test.py
@@ -82,26 +83,26 @@ atlas_add_test( AthTPCnvSvc
    PROPERTIES TIMEOUT 300 )
 
 atlas_add_test( AthDictLoaderSvc
-   SCRIPT athena.py --evtMax 1 AthenaServices/AthDictLoaderSvc_test.py
+   SCRIPT test/AthDictLoaderSvc_test.py
+   LOG_SELECT_PATTERN "AthDictLoaderTestAlg"
    PROPERTIES TIMEOUT 300 )
 
 atlas_add_test( ItemListSemanticsTest
    SCRIPT test/OutputStreamItemListTest.py
-   POST_EXEC_SCRIPT nopost.sh)
+   POST_EXEC_SCRIPT noerror.sh)
 
 atlas_add_test( TimeoutAlgTest
    SCRIPT test/TimeoutAlg_test.py
    PROPERTIES PROCESSORS 2
               PASS_REGULAR_EXPRESSION "ERROR Event timeout"
-   POST_EXEC_SCRIPT nopost.sh )
+   LOG_IGNORE_PATTERN "ERROR Event timeout"
+   POST_EXEC_SCRIPT noerror.sh )
 
 # Install files from the package:
 atlas_install_python_modules( python/*.py
    POST_BUILD_CMD ${ATLAS_FLAKE8} )
 
 atlas_install_joboptions(
-   share/AthDictLoaderSvc_test.py
-   share/ReadAthenaPoolSeek_jobOptions.py
    share/AthenaOutputStream_test.txt
    share/FPEControlSvc_test.txt
    share/AthenaEventLoopMgr_test.txt

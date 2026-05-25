@@ -24,7 +24,9 @@
 
 // ActsTrk
 #include "ActsToolInterfaces/IFitterTool.h"
-#include "ActsToolInterfaces/IOnTrackCalibratorTool.h"
+#include "ActsToolInterfaces/IPixelOnTrackCalibratorTool.h"
+#include "ActsToolInterfaces/IStripOnTrackCalibratorTool.h"
+#include "ActsToolInterfaces/IHGTDOnTrackCalibratorTool.h"
 #include "IMeasurementSelector.h"
 
 // Athena
@@ -90,9 +92,9 @@ namespace ActsTrk {
     ToolHandle<ActsTrk::TrackStatePrinterTool> m_trackStatePrinter{this, "TrackStatePrinter", "", "optional track state printer"};
     ToolHandle<ActsTrk::IActsToTrkConverterTool > m_ATLASConverterTool{this, "ATLASConverterTool", ""};
     ToolHandle<ActsTrk::IFitterTool> m_fitterTool{this, "FitterTool", "", "Fitter Tool for Seeds"};
-    ToolHandle<ActsTrk::IOnTrackCalibratorTool<detail::RecoTrackStateContainer>> m_pixelCalibTool{this, "PixelCalibrator", "", "Opt. pixel measurement calibrator"};
-    ToolHandle<ActsTrk::IOnTrackCalibratorTool<detail::RecoTrackStateContainer>> m_stripCalibTool{this, "StripCalibrator", "", "Opt. strip measurement calibrator"};
-    ToolHandle<ActsTrk::IOnTrackCalibratorTool<detail::RecoTrackStateContainer>> m_hgtdCalibTool{this, "HGTDCalibrator", "", "Opt. HGTD measurement calibrator"};
+    ToolHandle<ActsTrk::IPixelOnTrackCalibratorTool<detail::RecoTrackStateContainer>> m_pixelCalibTool{this, "PixelCalibrator", "", "Opt. pixel measurement calibrator"};
+    ToolHandle<ActsTrk::IStripOnTrackCalibratorTool<detail::RecoTrackStateContainer>> m_stripCalibTool{this, "StripCalibrator", "", "Opt. strip measurement calibrator"};
+    ToolHandle<ActsTrk::IHGTDOnTrackCalibratorTool<detail::RecoTrackStateContainer>> m_hgtdCalibTool{this, "HGTDCalibrator", "", "Opt. HGTD measurement calibrator"};
 
     SG::WriteHandleKey<ActsTrk::TrackContainer> m_trackContainerKey{this, "ACTSTracksLocation", "", "Output track collection (ActsTrk variant)"};
     ActsTrk::MutableTrackContainerHandlesHelper m_tracksBackendHandlesHelper{this};
@@ -109,6 +111,8 @@ namespace ActsTrk {
     Gaudi::Property<std::vector<std::size_t>> m_absEtaMaxMeasurements{this, "absEtaMaxMeasurements", {}, "if specified for the given seed collection, applies absEtaMax cut in branch stopper once absEtaMaxMeasurements have been encountered"};
     Gaudi::Property<bool> m_doBranchStopper{this, "doBranchStopper", true, "use branch stopper"};
     Gaudi::Property<bool> m_doTwoWay{this, "doTwoWay", true, "run CKF twice, first with forward propagation with smoothing, then with backward propagation"};
+    Gaudi::Property<bool> m_inflateCovarianceTwoWay{this, "inflateCovarianceTwoWay", false, "inflate covariance matrix at the beginning of two-way track finding"};
+    Gaudi::Property<double> m_twoWayinflateCovarianceFactor{this, "twoWayinflateCovarianceFactor", 1.0, "factor to multiply the initial covariance matrix at the beginning of two-way track finding"};
     Gaudi::Property<double> m_branchStopperPtMinFactor{this, "branchStopperPtMinFactor", 1.0, "factor to multiply ptMin cut when used in the branch stopper"};
     Gaudi::Property<double> m_branchStopperAbsEtaMaxExtra{this, "branchStopperAbsEtaMaxExtra", 0.0, "increase absEtaMax cut when used in the branch stopper"};
     Gaudi::Property<double> m_branchStopperMeasCutReduce{this, "branchStopperMeasCutReduce", 2, "how much to reduce the minMeas requirement for the branch stopper"};
@@ -172,6 +176,7 @@ namespace ActsTrk {
       kNStoppedTracksMaxEta,
       kNTotalSharedHits,
       kNForcedSeedMeasurements,
+      kNResolvedTracks,
       kNStat
     };
 
@@ -183,11 +188,13 @@ namespace ActsTrk {
     /**
      * @brief Setup and attach measurement selector to KF options
      *
+     * @param ctx the current event context
      * @param measurements measurements container used in MeasurementSelector
      * @param options Kalman filter options
      * @return unique_ptr to MeasurementSelector
      */
     [[nodiscard]] std::unique_ptr<ActsTrk::IMeasurementSelector> setMeasurementSelector(
+        const EventContext &ctx,
         const detail::TrackFindingMeasurements &measurements,
         TrackFinderOptions &options) const;
 
@@ -198,7 +205,8 @@ namespace ActsTrk {
      * @param measurements <easurements container used in MeasurementSelector
      * @param pSurface Raw pointer to perigee surface
      */
-    TrackFindingDefaultOptions getDefaultOptions(const DetectorContextHolder &detContext,
+    TrackFindingDefaultOptions getDefaultOptions(const EventContext &ctx,
+                                                 const DetectorContextHolder &detContext,
                                                  const detail::TrackFindingMeasurements &measurements,
                                                  const Acts::PerigeeSurface* pSurface) const;
 
@@ -340,6 +348,7 @@ namespace ActsTrk {
     std::size_t computeStatSum(std::size_t seed_collection, EStat counter_i, const EventStats &stat) const;
 
     bool m_useAbsEtaForStat = false;
+    bool m_showResolvedStats = false;
     mutable std::mutex m_mutex ATLAS_THREAD_SAFE;
     mutable std::vector<std::array<std::size_t, kNStat>> m_stat ATLAS_THREAD_SAFE{};
   };

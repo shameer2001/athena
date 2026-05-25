@@ -1,5 +1,5 @@
 /*
-  Copyright (C) 2002-2025 CERN for the benefit of the ATLAS collaboration
+  Copyright (C) 2002-2026 CERN for the benefit of the ATLAS collaboration
 */
 
 //====================================================================
@@ -18,10 +18,8 @@
 
 // Framework include files
 #include "StorageSvc/pool.h"
-#include "StorageSvc/DbSession.h"
 #include "StorageSvc/IDbDomain.h"
 #include "StorageSvc/IOODatabase.h"
-#include "POOLCore/DbPrint.h"
 
 #include "GaudiKernel/StatusCode.h"
 #include "AthenaKernel/errorcheck.h"
@@ -34,12 +32,9 @@ using namespace std;
 using namespace pool;
 
 /// Constructor
-DbDomainObj::DbDomainObj(DbSession& sessionH, 
-                               const DbType& typ,
-                               DbAccessMode mode)
-: Base("Domain["+typ.storageName()+"]", mode, typ, sessionH.db(typ)),
+DbDomainObj::DbDomainObj(IOODatabase* imp, const DbType& typ, DbAccessMode mode)
+: Base("Domain["+typ.storageName()+"]", mode, typ, imp),
   APRMessaging(name()),
-  m_session(sessionH),
   m_maxAge(2),
   m_info(0)
 {
@@ -50,12 +45,6 @@ DbDomainObj::DbDomainObj(DbSession& sessionH,
     return;
   }
   m_info = db()->createDomain();
-  if ( !m_session.add( this ).isSuccess() )    {
-    ATH_MSG_ERROR( ">   Access   DbDomain     " 
-        << accessMode(mode) << " " << name() << " (" << db()->name() << ")"
-        << " impossible. Error inserting domain!" );
-    return;
-  }
   ATH_MSG_INFO( ">   Access   DbDomain     "
         << accessMode(mode) << " [" << type().storageName() << "]" );
 }
@@ -63,9 +52,6 @@ DbDomainObj::DbDomainObj(DbSession& sessionH,
 /// Destructor
 DbDomainObj::~DbDomainObj()  {
   clearEntries();
-  if ( m_session.isValid() )    {
-    m_session.remove(this).ignore();
-  }
   deletePtr(m_info);
   ATH_MSG_INFO( ">   Deaccess DbDomain     "
       << accessMode(mode()) 
@@ -84,56 +70,46 @@ StatusCode DbDomainObj::open(DbAccessMode mod) {
 StatusCode DbDomainObj::open()
 {  return open( mode() );                                               }
 
-StatusCode DbDomainObj::close()   {
-  if ( m_session.isValid() ) {
-    // temporary vector to avoid iterator invalidation by remove()
-    vector<DbDatabaseObj*> dbs { views::values(*this).begin(), views::values(*this).end() };
-    for( DbDatabaseObj* db : dbs )  {
-      CHECK( db->close() );
-      CHECK( remove(db) );
-    }
-    clearEntries();
-    CHECK( m_session.remove(this) );
-    m_session = DbSession(0);
-    return StatusCode::SUCCESS;
+
+StatusCode DbDomainObj::close()
+{
+  // temporary vector to avoid iterator invalidation by remove()
+  vector<DbDatabaseObj*> dbs { views::values(*this).begin(), views::values(*this).end() };
+  for( DbDatabaseObj* db : dbs )  {
+    CHECK( db->close() );
+    CHECK( remove(db) );
   }
-  return StatusCode::FAILURE;
+  clearEntries();
+  return StatusCode::SUCCESS;
 }
 
 /// Increase the age of all open databases
 StatusCode DbDomainObj::ageOpenDbs() {
-  if ( m_session.isValid() )    {
-    for (iterator i = begin(); i != end(); ++i ) {
-      DbDatabaseObj* pDB = (*i).second;
-      DbAccessMode m  = pDB->mode();
-      if( 0==(m&pool::CREATE) && 0==(m&pool::UPDATE) )  {
-        pDB->setAge(1);
-      }
+  for (iterator i = begin(); i != end(); ++i ) {
+    DbDatabaseObj* pDB = (*i).second;
+    DbAccessMode m  = pDB->mode();
+    if( 0==(m&pool::CREATE) && 0==(m&pool::UPDATE) )  {
+      pDB->setAge(1);
     }
-    return StatusCode::SUCCESS;
   }
-  return StatusCode::FAILURE;
+  return StatusCode::SUCCESS;
 }
 
 /// Check if databases are present, which aged a lot and need to be closed
 StatusCode DbDomainObj::closeAgedDbs()  {
-  if ( m_session.isValid() )    {
-    vector<DbDatabaseObj*> aged_dbs;
-    for (const_iterator i = begin(); i != end(); ++i ) {
-      DbDatabaseObj* pDB = (*i).second;
-      if ( pDB->age() > m_maxAge )   {
-        DbAccessMode m  = pDB->mode();
-        if( 0 == (m&pool::CREATE) && 0 == (m&pool::UPDATE) )  {
-          aged_dbs.push_back(pDB);
-        }
+  vector<DbDatabaseObj*> aged_dbs;
+  for (const_iterator i = begin(); i != end(); ++i ) {
+    DbDatabaseObj* pDB = (*i).second;
+    if ( pDB->age() > m_maxAge && m_maxAge > 0 )   {
+      DbAccessMode m  = pDB->mode();
+      if( 0 == (m&pool::CREATE) && 0 == (m&pool::UPDATE) )  {
+        aged_dbs.push_back(pDB);
       }
     }
-    vector<DbDatabaseObj*>::const_iterator j;
-    for (j=aged_dbs.begin(); j != aged_dbs.end(); ++j)
-      CHECK( (*j)->retire() );
-    return StatusCode::SUCCESS;
   }
-  return StatusCode::FAILURE;
+  vector<DbDatabaseObj*>::const_iterator j;
+  for (j=aged_dbs.begin(); j != aged_dbs.end(); ++j) CHECK( (*j)->retire() );
+  return StatusCode::SUCCESS;
 }
 
 /// Set domain specific options

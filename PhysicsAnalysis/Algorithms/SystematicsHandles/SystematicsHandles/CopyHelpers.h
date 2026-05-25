@@ -10,13 +10,17 @@
 
 #include <AnaAlgorithm/AnaAlgorithm.h>
 #include <AsgMessaging/MessageCheck.h>
+#include <AsgMessaging/MsgStream.h>
 #include <AsgMessaging/StatusCode.h>
 #include <CxxUtils/checker_macros.h>
 #include <xAODBase/IParticleContainer.h>
 #include <xAODBase/IParticleHelpers.h>
 #include <xAODCore/ShallowCopy.h>
+#include <AthContainers/CurrentContext.h>
 
 #include <memory>
+#include <type_traits>
+#include <utility> //std::declval
 
 namespace CP
 {
@@ -111,23 +115,25 @@ namespace CP
               // Postfix for the shallow-copy container of the origin container.
               static const char* const ORIGIN_POSTFIX = "_ShallowCopyOrigin";
               // Make a shallow copy of the origin container.
-              auto originCopy = xAOD::shallowCopyContainer( *originContainer );
+              auto originCopy = xAOD::shallowCopy( *originContainer );
               if( ( ! originCopy.first ) || ( ! originCopy.second ) ) {
                  ANA_MSG_ERROR( "Failed to shallow copy the origin of a view "
                                 << "container, meant for: " << outputName );
                  return StatusCode::FAILURE;
               }
-              // ...and record it.
-              ANA_CHECK( store.record( originCopy.first,
-                                       outputName + ORIGIN_POSTFIX ) );
-              ANA_CHECK( store.record( originCopy.second,
-                                       outputName + ORIGIN_POSTFIX + "Aux." ) );
               // Make a view copy on top of it.
               auto viewCopy = std::make_unique< T >( SG::VIEW_ELEMENTS );
               auto viewCopyPtr = viewCopy.get();
               for( const auto* element : *inputObject ) {
                  viewCopy->push_back( originCopy.first->at( element->index() ) );
               }
+
+              // ...and record it.
+              ANA_CHECK( store.record( std::move(originCopy.first),
+                                       outputName + ORIGIN_POSTFIX ) );
+              ANA_CHECK( store.record( std::move(originCopy.second),
+                                       outputName + ORIGIN_POSTFIX + "Aux." ) );
+
               // Set the origin links on it. Note that
               // xAOD::setOriginalObjectLink's "container version" doesn't work
               // with view containers, we have to call this function one-by-one
@@ -139,7 +145,7 @@ namespace CP
                  }
               }
               // Finally, record the view container with the requested name.
-              ANA_CHECK( store.record( viewCopy.release(), outputName ) );
+              ANA_CHECK( store.record( std::move(viewCopy), outputName ) );
               // The copy is done.
               object = viewCopyPtr;
               return StatusCode::SUCCESS;
@@ -148,7 +154,7 @@ namespace CP
               // container, and that's that...
               auto viewCopy = std::make_unique< T >( SG::VIEW_ELEMENTS );
               auto viewCopyPtr = viewCopy.get();
-              ANA_CHECK( store.record( viewCopy.release(), outputName ) );
+              ANA_CHECK( store.record( std::move(viewCopy), outputName ) );
               // The copy is done.
               object = viewCopyPtr;
               return StatusCode::SUCCESS;
@@ -157,7 +163,7 @@ namespace CP
         } else {
 
            // We can just copy the container as is.
-           auto copy = xAOD::shallowCopyContainer( *inputObject );
+           auto copy = xAOD::shallowCopy( *inputObject );
            if (!copy.first || !copy.second)
            {
               ANA_MSG_ERROR ("failed to shallow copy object: " << outputName);
@@ -168,10 +174,10 @@ namespace CP
            if (!xAOD::setOriginalObjectLink (*inputObject, *copy.first)) {
               return StatusCode::FAILURE;
            }
-
-           ANA_CHECK (store.record (copy.second, auxName));
-           ANA_CHECK (store.record (copy.first, outputName));
-           object = copy.first;
+           //coverity[WRAPPER_ESCAPE]
+           object = copy.first.get();
+           ANA_CHECK (store.record (std::move(copy.second), auxName));
+           ANA_CHECK (store.record (std::move(copy.first), outputName));
            return StatusCode::SUCCESS;
         }
       }
@@ -207,8 +213,11 @@ namespace CP
             if( inputObject->size() ) {
                // Get the pointer to the "owning container" from the first
                // element.
-               const T* originContainer =
-                 dynamic_cast< const T* >( ( *inputObject )[ 0 ]->container() );
+               const T* originContainer = dynamic_cast< const T* >( ( *inputObject )[ 0 ]->container() );
+               if (!originContainer){
+                 ANA_MSG_ERROR( "Dynamic cast returned nullptr!" );
+                 return StatusCode::FAILURE;
+               }
                // Make sure that every element in the view container has the same
                // parent.
                for( size_t i = 1; i < inputObject->size(); ++i ) {
@@ -221,26 +230,29 @@ namespace CP
                // Postfix for the shallow-copy container of the origin container.
                static const char* const ORIGIN_POSTFIX = "_ShallowCopyOrigin";
                // Make a shallow copy of the origin container.
-               auto originCopy = xAOD::shallowCopyContainer( *originContainer );
+               auto originCopy = xAOD::shallowCopy( *originContainer );
                if( ( ! originCopy.first ) || ( ! originCopy.second ) ) {
                   ANA_MSG_ERROR( "Failed to shallow copy the origin of a view "
                                  << "container, meant for: " << outputName );
                   return StatusCode::FAILURE;
                }
-               // ...and record it.
-               ANA_CHECK( store.record( originCopy.first,
-                                        outputName + ORIGIN_POSTFIX ) );
-               ANA_CHECK( store.record( originCopy.second,
-                                        outputName + ORIGIN_POSTFIX +
-                                        "Aux." ) );
+
                // Make a view copy on top of it.
                auto viewCopy = std::make_unique< T >( SG::VIEW_ELEMENTS );
                auto viewCopyPtr = viewCopy.get();
                for( const auto* element : *inputObject ) {
                   viewCopy->push_back( originCopy.first->at( element->index() ) );
                }
+
+               // ...and record it.
+               ANA_CHECK( store.record( std::move(originCopy.first),
+                                        outputName + ORIGIN_POSTFIX ) );
+               ANA_CHECK( store.record( std::move(originCopy.second),
+                                        outputName + ORIGIN_POSTFIX +
+                                        "Aux." ) );
+
                // Finally, record the view container with the requested name.
-               ANA_CHECK( store.record( viewCopy.release(), outputName ) );
+               ANA_CHECK( store.record( std::move(viewCopy), outputName ) );
                // The copy is done.
                object = viewCopyPtr;
                return StatusCode::SUCCESS;
@@ -249,7 +261,7 @@ namespace CP
                // container, and that's that...
                auto viewCopy = std::make_unique< T >( SG::VIEW_ELEMENTS );
                auto viewCopyPtr = viewCopy.get();
-               ANA_CHECK( store.record( viewCopy.release(), outputName ) );
+               ANA_CHECK( store.record( std::move(viewCopy), outputName ) );
                // The copy is done.
                object = viewCopyPtr;
                return StatusCode::SUCCESS;
@@ -258,17 +270,18 @@ namespace CP
          } else {
 
             // We can just copy the container as is.
-            auto copy = xAOD::shallowCopyContainer( *inputObject );
+            auto copy = xAOD::shallowCopy( *inputObject );
             if (!copy.first || !copy.second)
             {
                ANA_MSG_ERROR ("failed to shallow copy object: " << outputName);
                ANA_MSG_ERROR ("likely shallow copying a view container");
                return StatusCode::FAILURE;
             }
-
-            ANA_CHECK (store.record (copy.second, auxName));
-            ANA_CHECK (store.record (copy.first, outputName));
-            object = copy.first;
+            //coverity warns about the bare pointer outliving the 'copy' object
+            //coverity[WRAPPER_ESCAPE]
+            object = copy.first.get();
+            ANA_CHECK (store.record (std::move(copy.second), auxName));
+            ANA_CHECK (store.record (std::move(copy.first), outputName));
             return StatusCode::SUCCESS;
          }
       }
@@ -295,17 +308,17 @@ namespace CP
           };
 
           // We can just copy the object as is.
-          auto copy = xAOD::shallowCopyObject( *inputObject );
+          auto copy = xAOD::shallowCopy( *inputObject );
           if (!copy.first || !copy.second)
           {
              ANA_MSG_ERROR ("failed to shallow copy object: " << outputName);
              ANA_MSG_ERROR ("likely shallow copying a view container");
              return StatusCode::FAILURE;
           }
-
-          ANA_CHECK (store.record (copy.second, auxName));
-          ANA_CHECK (store.record (copy.first, outputName));
-          object = copy.first;
+          //coverity[WRAPPER_ESCAPE]
+          object = copy.first.get();
+          ANA_CHECK (store.record (std::move(copy.second), auxName));
+          ANA_CHECK (store.record (std::move(copy.first), outputName));
           return StatusCode::SUCCESS;
        }
     };

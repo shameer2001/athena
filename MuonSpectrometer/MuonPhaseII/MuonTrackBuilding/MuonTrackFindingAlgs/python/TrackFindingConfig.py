@@ -57,3 +57,13 @@ def MSTrackFinderAlgCfg(flags, name="MSTrackFinderAlg", **kwargs):
     ###
 
     return result
+
+def MuonActsToTrkConvCfg(flags, name="MuonActsToTrkConverterAlg", **kwargs):
+    result = ComponentAccumulator()
+    kwargs.setdefault('ACTSTracksLocation', "MsTracks")
+    kwargs.setdefault('TracksLocation', 'MsTracksConv')
+    from TrkConfig.TrkTrackSummaryToolConfig import MuonTrackSummaryToolCfg
+    kwargs.setdefault("SummaryTool", result.popToolsAndMerge(MuonTrackSummaryToolCfg(flags)))
+    from ActsConfig.ActsEventCnvConfig import ActsToTrkConvertorAlgCfg
+    result.merge(ActsToTrkConvertorAlgCfg(flags, name=name, **kwargs))
+    return result 

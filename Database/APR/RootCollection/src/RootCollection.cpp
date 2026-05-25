@@ -41,21 +41,21 @@ namespace pool {
 
   namespace RootCollection {
 
-     RootCollection::RootCollection(
-            const pool::CollectionDescription* description,
-            pool::ICollection::OpenMode mode,
-            pool::ISession* )
-        : APRMessaging( "RootCollection"),
-         m_description( *description ),
-         m_name( description->name() ),
-         m_fileName( description->connection() ),
-         m_mode( mode ),
-         m_file( 0 ),
-         m_tree( 0 ),
-         m_session( 0 ),
-         m_open( false ) {
-        RootCollection::open();
-     }
+     RootCollection::RootCollection( const pool::CollectionDescription* description,
+                                     pool::ICollection::OpenMode mode,
+                                     pool::ISession* session )
+         : APRMessaging( "RootCollection"),
+           m_description( *description ),
+           m_name( description->name() ),
+           m_fileName( description->connection() ),
+           m_mode( mode ),
+           m_file( 0 ),
+           m_tree( 0 ),
+           m_session( session ),
+           m_open( false ) 
+      {
+         RootCollection::open();
+      }
 
 
      RootCollection::~RootCollection() {
@@ -101,9 +101,12 @@ namespace pool {
           type[1] = it->second;
         }
         std::string leaflist = name + type;
-        m_tree->Branch( name.c_str(), 0, leaflist.c_str() );
-
-        ATH_MSG_DEBUG( "Created Branch " <<  name << ", Type=" <<  type_name );
+        if (m_tree)[[likely]]{ 
+          m_tree->Branch( name.c_str(), 0, leaflist.c_str() );
+          ATH_MSG_DEBUG( "Created Branch " <<  name << ", Type=" <<  type_name );
+        } else {
+          ATH_MSG_ERROR( "m_tree is nullptr");
+        }
      }
 
      void RootCollection::addField(ROOT::RNTupleModel* model, const std::string& field_name, const std::string& field_type)
@@ -248,13 +251,23 @@ namespace pool {
       if( m_mode == ICollection::READ ) {
          // Find the right EventTag in the file
          std::string eventTagName, className;
-         for ( auto scheme : APRDefaults::getAllNamingSchemes() ) {
-            if ( auto* key = m_file->GetKey( APRDefaults::getEventTagName(scheme) ) ) {
-               eventTagName = key->GetName();
-               className = key->GetClassName();
-               break;
-            }
+         /*
+         APRDefaults::ReadConfig is set up in DbDabaseObj when we open an input file for reading.
+         However, RootCollection doesn't go through DbDatabaseObj, and operates independently.
+         Therefore, getEventTagName here will return the C++ default, which is the historical name.
+         As a workaround, we look for the presence of the canonical name by-hand but this is not ideal.
+         A better solution would be to remove code/logic duplication in RootCollection and make it go
+         through the same code path as the rest. Then the workaround can be removed.
+         */
+         if ( auto* key = m_file->GetKey( APRDefaults::ReadConfig::getEventTagName("").c_str() ) ) {
+            eventTagName = key->GetName();
+            className = key->GetClassName();
          }
+         else if ( auto* key = m_file->GetKey( APRDefaults::WriteConfig::ContainerNames::Canonical::EventTag ) ) {
+            eventTagName = key->GetName();
+            className = key->GetClassName();
+         }
+
          // retrieve the TTree from file
          if ( !eventTagName.empty() && className.find("TTree") != std::string::npos ) {
            m_tree = m_file->Get<TTree>( eventTagName.c_str() );
@@ -337,7 +350,7 @@ namespace pool {
 
       if( m_mode == ICollection::CREATE_AND_OVERWRITE ) {
         // Get the EventTag name
-        std::string eventTagName = APRDefaults::getEventTagName();
+        std::string eventTagName = APRDefaults::WriteConfig::getEventTagName();
         if ( m_description.type().exactMatch(pool::ROOTTREE_StorageType.type()) ) {
           // create a new TTree
           m_tree = new TTree(eventTagName.c_str(), m_name.c_str());
@@ -377,7 +390,7 @@ namespace pool {
        return m_description;
     }
 
-    ICollectionCursor& RootCollection::cursor() {
+    std::unique_ptr<ICollectionCursor> RootCollection::cursor() {
        if( !m_open ) {
           throw std::runtime_error( "Attempt to get cursor for a closed collection. (APR: \" RootCollection::cursor \" from \" RootCollection \")" );
        }
@@ -385,13 +398,13 @@ namespace pool {
        // Create collection row buffer
        pool::CollectionRowBuffer collectionRowBuffer;
        this->initNewRow(collectionRowBuffer);
-       ICollectionCursor* cursor = nullptr;
+       std::unique_ptr<ICollectionCursor> cursor;
        if ( m_tree ) {
-          cursor = new TTreeCollectionCursor( m_description, collectionRowBuffer, m_tree );
+           cursor = std::make_unique<TTreeCollectionCursor>( m_description, collectionRowBuffer, m_tree );
        } else if ( m_reader ) {
-          cursor = new RNTupleCollectionCursor( m_description, collectionRowBuffer, m_reader.get() );
+           cursor = std::make_unique<RNTupleCollectionCursor>( m_description, collectionRowBuffer, m_reader.get() );
        }
-       return *cursor;
+       return cursor;
     }
   }
 }
