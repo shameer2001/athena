@@ -136,7 +136,7 @@ StatusCode HGTDTrackExtensionAlg::execute(const EventContext& ctx) const
   ATH_MSG_DEBUG("Size of trackParticles collection " << trackParticles->size());
   
   // Create WriteDecorHandles for all decorations
-  SG::WriteDecorHandle<xAOD::TrackParticleContainer, std::vector<bool>> layerHasExtensionHandle(m_layerHasExtensionKey, ctx);
+  SG::WriteDecorHandle<xAOD::TrackParticleContainer, std::vector<char>> layerHasExtensionHandle(m_layerHasExtensionKey, ctx);
   SG::WriteDecorHandle<xAOD::TrackParticleContainer, std::vector<float>> layerExtensionChi2Handle(m_layerExtensionChi2Key, ctx);
   SG::WriteDecorHandle<xAOD::TrackParticleContainer, std::vector<float>> layerClusterRawTimeHandle(m_layerClusterRawTimeKey, ctx);
   SG::WriteDecorHandle<xAOD::TrackParticleContainer, std::vector<float>> layerClusterTimeHandle(m_layerClusterTimeKey, ctx);
@@ -402,15 +402,10 @@ HGTDTrackExtensionAlg::TrackExtensionData HGTDTrackExtensionAlg::processTrackExt
     std::size_t nOutliers = 0;
     std::size_t nHGTDHits = 0;
     
-    std::vector<bool> hasHitInLayer = {false, false, false, false};
+    std::vector<char> hasHitInLayer = {false, false, false, false};
     std::vector<float> chi2PerLayer = {0.0, 0.0, 0.0, 0.0};
     std::vector<float> timePerLayer = {0.0, 0.0, 0.0, 0.0};
     std::vector<float> rawTimePerLayer = {0.0, 0.0, 0.0, 0.0};
-
-    std::vector<int> truthClassPerLayer = {-1, -1, -1, -1};
-    std::vector<bool> isShadowedPerLayer = {false, false, false, false};
-    std::vector<bool> isMergedPerLayer = {false, false, false, false};
-    std::vector<bool> primaryExpectedPerLayer = {false, false, false, false};
     
     // Extrapolated position - get the position at the first HGTD surface encountered
     float extrapX = 0.0;
@@ -808,14 +803,13 @@ std::pair<float, float> HGTDTrackExtensionAlg::correctTOF(
 
 const xAOD::HGTDCluster* HGTDTrackExtensionAlg::getHGTDClusterFromState(const EventContext& ctx, const ActsTrk::detail::RecoConstTrackStateContainerProxy& state) const {
   if (state.hasUncalibratedSourceLink()) {
-    auto sl = state.getUncalibratedSourceLink().template get<ATLASUncalibSourceLink>();
-    assert( sl != nullptr);
-    const xAOD::UncalibratedMeasurement &uncalib_cluster = getUncalibratedMeasurement(sl);
-    xAOD::UncalibMeasType clusterType = uncalib_cluster.type();
+    auto uncalib_cluster = detail::xAODUncalibMeasCalibrator::unpack(state.getUncalibratedSourceLink());
+    assert( uncalib_cluster != nullptr);   
+    xAOD::UncalibMeasType clusterType = uncalib_cluster->type();
 
     if (clusterType == xAOD::UncalibMeasType::HGTDClusterType) {
       ATH_MSG_DEBUG("Found HGTD cluster in source link");
-      auto hgtdCluster = static_cast<const xAOD::HGTDCluster *>(&uncalib_cluster);
+      auto hgtdCluster = static_cast<const xAOD::HGTDCluster *>(uncalib_cluster);
       return hgtdCluster;
     } else {
       ATH_MSG_DEBUG("Source link contains non-HGTD measurement type: " << static_cast<int>(clusterType));

@@ -74,6 +74,8 @@ ZdcNtuple :: ZdcNtuple (const std::string& name, ISvcLocator *pSvcLocator)
 
   declareProperty( "TrackSelectionTool", m_selTool );
 
+  trackLimitReject = false;
+
   m_zdcAnalysisTool.declarePropertyFor (this, "zdcAnalysisTool");
   
 }
@@ -1146,7 +1148,7 @@ void ZdcNtuple::processMCEventCollection(){
   /******************************************
    * Get the McEventCollection (input)
    ******************************************/
-  SG::ReadHandle<McEventCollection> mcEventCollection (m_mcEventCollectionName, getContext());
+  SG::ReadHandle<McEventCollection> mcEventCollection (m_mcEventCollectionName);
   if (!mcEventCollection.isValid()){
     ANA_MSG_ERROR("Could not retrieve HepMC with key:" << m_mcEventCollectionName.key());
     return;

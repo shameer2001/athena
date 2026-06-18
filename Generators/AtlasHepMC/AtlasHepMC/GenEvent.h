@@ -14,6 +14,7 @@
 #include "AtlasHepMC/GenVertex.h"
 #include "AtlasHepMC/GenParticle.h"
 #include "AtlasHepMC/SimpleVector.h"
+#include "AtlasHepMC/AttributeNames.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -34,29 +35,27 @@ inline std::vector<HepMC3::ConstGenParticlePtr>::const_iterator  end(const HepMC
 }
 
 namespace HepMC {
-inline const std::string s_barcodeStr{"barcode"};
-inline const std::string s_barcodePluralStr{"barcodes"};
-using Print=HepMC3::Print;
-using GenHeavyIon=HepMC3::GenHeavyIon;
-using GenEvent=HepMC3::GenEvent;
+using Print = HepMC3::Print;
+using GenHeavyIon = HepMC3::GenHeavyIon;
+using GenEvent = HepMC3::GenEvent;
 
 class ShortEventAttribute : public HepMC3::Attribute {
 public:
-    ShortEventAttribute():HepMC3::Attribute(){}
-    ShortEventAttribute(const HepMC3::GenEvent* e):HepMC3::Attribute(){ from_event(e); }
+    ShortEventAttribute(): HepMC3::Attribute(){}
+    ShortEventAttribute(const HepMC3::GenEvent* e): HepMC3::Attribute(){ from_event(e); }
 
     bool from_event(const HepMC3::GenEvent* e){
       NUP=e->particles().size();
       resize();
       XWGTUP = e->weights().size() ? e->weights()[0] : 1.0;
-      auto A_signal_process_id=e->attribute<HepMC3::IntAttribute>("signal_process_id");
-      IDPRUP = A_signal_process_id?A_signal_process_id->value() : 0;
-      auto A_event_scale=e->attribute<HepMC3::DoubleAttribute>("event_scale");
-      SCALUP = A_event_scale? A_event_scale->value():0;
-      auto A_alphaQCD=e->attribute<HepMC3::DoubleAttribute>("alphaQCD");
-      AQCDUP = A_alphaQCD? A_alphaQCD->value():0;
-      auto A_alphaQED=e->attribute<HepMC3::DoubleAttribute>("alphaQED");
-      AQEDUP = A_alphaQED? A_alphaQED->value():0;
+      auto A_signal_process_id = e->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_id);
+      IDPRUP = A_signal_process_id ? A_signal_process_id->value() : 0;
+      auto A_event_scale = e->attribute<HepMC3::DoubleAttribute>(HepMCStr::event_scale);
+      SCALUP = A_event_scale ? A_event_scale->value() : 0;
+      auto A_alphaQCD = e->attribute<HepMC3::DoubleAttribute>(HepMCStr::alphaQCD);
+      AQCDUP = A_alphaQCD ? A_alphaQCD->value() : 0;
+      auto A_alphaQED = e->attribute<HepMC3::DoubleAttribute>(HepMCStr::alphaQED);
+      AQEDUP = A_alphaQED ? A_alphaQED->value() : 0;
       for ( int i = 0; i < NUP; ++i ){
         const auto & thisParticle = e->particles().at(i);
         PUP[i][0] = thisParticle->momentum().px();
@@ -65,13 +64,13 @@ public:
         PUP[i][3] = thisParticle->momentum().e();
         PUP[i][4] = thisParticle->momentum().m();
         IDUP[i] = thisParticle->pdg_id();
-        auto pv = thisParticle->production_vertex();
-        auto ev = thisParticle->end_vertex();
+        const auto pv = thisParticle->production_vertex();
+        const auto ev = thisParticle->end_vertex();
         if (pv && ev ) ISTUP[i] = 2;
         if (pv && !ev ) ISTUP[i] = 1;
         if (thisParticle->status() == 4 || !pv ) ISTUP[i] = -1;
-        auto flow1 = thisParticle->attribute<HepMC3::IntAttribute>("flow1");
-        auto flow2 = thisParticle->attribute<HepMC3::IntAttribute>("flow2");
+        const auto flow1 = thisParticle->attribute<HepMC3::IntAttribute>(HepMCStr::flow1);
+        const auto flow2 = thisParticle->attribute<HepMC3::IntAttribute>(HepMCStr::flow2);
         ICOLUP[i].first = flow1 ? flow1->value() : 0;
         ICOLUP[i].second = flow2 ? flow2->value() : 0;
         int l = 0;
@@ -143,7 +142,7 @@ public:
              << " " << std::setw(14) << PUP[i][4]
              << " " << std::setw(1) << VTIMUP[i]
              << " " << std::setw(1) << SPINUP[i] << std::endl;
-       fl+=file.str();
+       fl += file.str();
        return true;
     }
 
@@ -157,12 +156,12 @@ public:
     SPINUP.resize(NUP);
   }
 
-  int NUP=0;
-  int IDPRUP=0;
-  double XWGTUP=0;
-  double SCALUP=0;
-  double AQEDUP=0;
-  double AQCDUP=0;
+  int NUP = 0;
+  int IDPRUP = 0;
+  double XWGTUP = 0;
+  double SCALUP = 0;
+  double AQEDUP = 0;
+  double AQCDUP = 0;
   std::vector<long> IDUP{};
   std::vector<int> ISTUP{};
   std::vector< std::pair<int,int> > MOTHUP{};
@@ -183,29 +182,29 @@ public:
     return true;
   }
   ConstGenVertexPtr barcode_to_vertex (int id) const {
-    auto it = m_vertexBC.find (id);
+    const auto it = m_vertexBC.find (id);
     if (it != m_vertexBC.end()) return it->second;
     return nullptr;
   }
   GenVertexPtr barcode_to_vertex (int id) {
-    auto it = m_vertexBC.find (id);
+    const auto it = m_vertexBC.find (id);
     if (it != m_vertexBC.end()) return it->second;
     return nullptr;
   }
   ConstGenParticlePtr barcode_to_particle (int id) const {
-    auto it = m_particleBC.find (id);
+    const auto it = m_particleBC.find (id);
     if (it != m_particleBC.end()) return it->second;
     return nullptr;
   }
   GenParticlePtr barcode_to_particle (int id) {
-    auto it = m_particleBC.find (id);
+    const auto it = m_particleBC.find (id);
     if (it != m_particleBC.end()) return it->second;
     return nullptr;
   }
 
   void add (GenVertexPtr p) {
     if (!p) return;
-    auto barcode = p->attribute<HepMC3::IntAttribute>("barcode");
+    auto barcode = p->attribute<HepMC3::IntAttribute>(HepMCStr::barcode);
     if (barcode) {
       m_vertexBC[barcode->value()] = std::move(p);
     }
@@ -213,9 +212,9 @@ public:
 
   void remove (GenVertexPtr p) {
     if (!p) return;
-    auto barcode = p->attribute<HepMC3::IntAttribute>("barcode");
+    auto barcode = p->attribute<HepMC3::IntAttribute>(HepMCStr::barcode);
     if (barcode) {
-      auto it = m_vertexBC.find (barcode->value());
+      const auto it = m_vertexBC.find (barcode->value());
       if (it != m_vertexBC.end()) {
         m_vertexBC.erase (it);
       }
@@ -224,7 +223,7 @@ public:
 
   void add (GenParticlePtr p) {
     if (!p) return;
-    auto barcode = p->attribute<HepMC3::IntAttribute>("barcode");
+    auto barcode = p->attribute<HepMC3::IntAttribute>(HepMCStr::barcode);
     if (barcode) {
       m_particleBC[barcode->value()] = std::move(p);
     }
@@ -232,9 +231,9 @@ public:
 
   void remove (GenParticlePtr p) {
     if (!p) return;
-    auto barcode = p->attribute<HepMC3::IntAttribute>("barcode");
+    auto barcode = p->attribute<HepMC3::IntAttribute>(HepMCStr::barcode);
     if (barcode) {
-      auto it = m_particleBC.find (barcode->value());
+      const auto it = m_particleBC.find (barcode->value());
       if (it != m_particleBC.end()) {
         m_particleBC.erase (it);
       }
@@ -244,26 +243,26 @@ public:
   std::map<int, ConstGenVertexPtr> barcode_to_vertex_map() const {
     std::map<int, ConstGenVertexPtr> ret;
     for (const auto &bcvertpair: m_vertexBC)
-      ret.insert({bcvertpair.first,std::const_pointer_cast<const HepMC3::GenVertex>(bcvertpair.second)});
+      ret.insert({bcvertpair.first, std::const_pointer_cast<const HepMC3::GenVertex>(bcvertpair.second)});
     return ret;
    }
   std::map<int, ConstGenParticlePtr> barcode_to_particle_map() const {
     std::map<int, ConstGenParticlePtr> ret;
     for (const auto &bcpartpair: m_particleBC)
-      ret.insert({bcpartpair.first,std::const_pointer_cast<const HepMC3::GenParticle>(bcpartpair.second)});
+      ret.insert({bcpartpair.first, std::const_pointer_cast<const HepMC3::GenParticle>(bcpartpair.second)});
     return ret;
    }
   std::map<int,int> id_to_barcode_map() const {
     std::map<int, int> ret;
-    for (const auto &bcvertpair: m_vertexBC) ret.insert({bcvertpair.second->id(),bcvertpair.first});
-    for (const auto &bcpartpair: m_particleBC) ret.insert({bcpartpair.second->id(),bcpartpair.first});
+    for (const auto &bcvertpair: m_vertexBC) ret.insert({bcvertpair.second->id(), bcvertpair.first});
+    for (const auto &bcpartpair: m_particleBC) ret.insert({bcpartpair.second->id(), bcpartpair.first});
     return ret;
    }
 
 
   void fillAttribute(GenEvent* e) {
     const auto eventAttributes = e->attributes(); // this makes a copy
-    const auto barcodeAttributeIt = eventAttributes.find("barcode");
+    const auto barcodeAttributeIt = eventAttributes.find(HepMCStr::barcode);
     const bool hasBarcodeAttribute = barcodeAttributeIt != eventAttributes.end();
 
     const auto &particles = e->particles();
@@ -337,19 +336,19 @@ private:
 };
 
 inline bool set_ll_event_number(HepMC3::GenEvent* e, long long int num){
-  e->add_attribute("long_long_event_number", std::make_shared<HepMC3::LongLongAttribute>(num));
+  e->add_attribute(HepMCStr::long_long_event_number, std::make_shared<HepMC3::LongLongAttribute>(num));
   return true;
 }
 inline long long int get_ll_event_number(const HepMC3::GenEvent* e){
-  auto at = e->attribute<HepMC3::LongLongAttribute>("long_long_event_number");
-  return at?at->value():e->event_number();
+  auto at = e->attribute<HepMC3::LongLongAttribute>(HepMCStr::long_long_event_number);
+  return at ? at->value() : e->event_number();
 }
 
 inline std::map<std::string, std::size_t> weights_map(const HepMC3::GenEvent* e) {
   std::map<std::string, std::size_t>  ret;
   auto run = e->run_info();
   if (!run) return ret;
-  std::vector<std::string> names = run->weight_names();
+  const std::vector<std::string> names = run->weight_names();
   for (const auto& name: names) ret[name] = run->weight_index(name);
   return ret;
 }
@@ -359,59 +358,59 @@ inline std::vector<HepMC3::GenParticlePtr>::const_iterator  end(HepMC3::GenEvent
 inline std::vector<HepMC3::ConstGenParticlePtr>::const_iterator  begin(const HepMC3::GenEvent& e) { return e.particles().begin(); }
 inline std::vector<HepMC3::ConstGenParticlePtr>::const_iterator  end(const HepMC3::GenEvent& e) { return e.particles().end(); }
 
-inline GenEvent* newGenEvent(const int signal_process_id, const int event_number ) { // TODO Update event_number to long long int?
-    GenEvent* e= new GenEvent();
+inline GenEvent* newGenEvent(const int signal_process_id, const int event_number) { // TODO Update event_number to long long int?
+    GenEvent* e = new GenEvent();
     std::shared_ptr<HepMC3::IntAttribute> signal_process_id_A = std::make_shared<HepMC3::IntAttribute>(signal_process_id);
-    e->add_attribute("signal_process_id",signal_process_id_A);
-    e->add_attribute(s_barcodePluralStr, std::make_shared<GenEventBarcodes>());
+    e->add_attribute(HepMCStr::signal_process_id, signal_process_id_A);
+    e->add_attribute(HepMCStr::barcodes, std::make_shared<GenEventBarcodes>());
     e->set_event_number(event_number);
     return e;
 }
 
 inline GenEvent* copyemptyGenEvent(const GenEvent* inEvt) {
-  GenEvent* e= new GenEvent();
+  GenEvent* e = new GenEvent();
   e->set_event_number(inEvt->event_number());
-  e->weights()=inEvt->weights();
-  auto a_mpi = inEvt->attribute<HepMC3::IntAttribute>("mpi"); 
-  if (a_mpi) e->add_attribute("mpi",std::make_shared<HepMC3::IntAttribute>(*a_mpi));
-  auto a_signal_process_id = inEvt->attribute<HepMC3::IntAttribute>("signal_process_id");
-  if (a_signal_process_id) e->add_attribute("signal_process_id",std::make_shared<HepMC3::IntAttribute>(*a_signal_process_id));
-  auto a_event_scale = inEvt->attribute<HepMC3::DoubleAttribute>("event_scale");
-  if (a_event_scale) e->add_attribute("event_scale",std::make_shared<HepMC3::DoubleAttribute>(*a_event_scale));
-  auto a_alphaQCD = inEvt->attribute<HepMC3::DoubleAttribute>("alphaQCD");
-  if (a_alphaQCD) e->add_attribute("alphaQCD",std::make_shared<HepMC3::DoubleAttribute>(*a_alphaQCD));
-  auto a_alphaQED = inEvt->attribute<HepMC3::DoubleAttribute>("alphaQED");
-  if (a_alphaQED) e->add_attribute("alphaQED",std::make_shared<HepMC3::DoubleAttribute>(*a_alphaQED));
+  e->weights() = inEvt->weights();
+  auto a_mpi = inEvt->attribute<HepMC3::IntAttribute>(HepMCStr::mpi); 
+  if (a_mpi) e->add_attribute(HepMCStr::mpi, std::make_shared<HepMC3::IntAttribute>(*a_mpi));
+  auto a_signal_process_id = inEvt->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_id);
+  if (a_signal_process_id) e->add_attribute(HepMCStr::signal_process_id, std::make_shared<HepMC3::IntAttribute>(*a_signal_process_id));
+  auto a_event_scale = inEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::event_scale);
+  if (a_event_scale) e->add_attribute(HepMCStr::event_scale, std::make_shared<HepMC3::DoubleAttribute>(*a_event_scale));
+  auto a_alphaQCD = inEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::alphaQCD);
+  if (a_alphaQCD) e->add_attribute(HepMCStr::alphaQCD, std::make_shared<HepMC3::DoubleAttribute>(*a_alphaQCD));
+  auto a_alphaQED = inEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::alphaQED);
+  if (a_alphaQED) e->add_attribute(HepMCStr::alphaQED, std::make_shared<HepMC3::DoubleAttribute>(*a_alphaQED));
   auto a_pi = inEvt->pdf_info(); 
   if (a_pi) e->set_pdf_info(std::make_shared<HepMC3::GenPdfInfo>(*a_pi));
   auto a_hi = inEvt->heavy_ion(); 
   if (a_hi) e->set_heavy_ion(std::make_shared<HepMC3::GenHeavyIon>(*a_hi));
-  auto a_random_states = inEvt->attribute<HepMC3::VectorLongIntAttribute>("random_states");
-  if (a_random_states) e->add_attribute("random_states",std::make_shared<HepMC3::VectorLongIntAttribute>(*a_random_states));
-  e->add_attribute(s_barcodePluralStr, std::make_shared<GenEventBarcodes>());
+  auto a_random_states = inEvt->attribute<HepMC3::VectorLongIntAttribute>(HepMCStr::random_states);
+  if (a_random_states) e->add_attribute(HepMCStr::random_states, std::make_shared<HepMC3::VectorLongIntAttribute>(*a_random_states));
+  e->add_attribute(HepMCStr::barcodes, std::make_shared<GenEventBarcodes>());
   return e;
 }
 
 inline void fillBarcodesAttribute(GenEvent* e) {
-  auto barcodes = e->attribute<GenEventBarcodes> (s_barcodePluralStr);
+  auto barcodes = e->attribute<GenEventBarcodes> (HepMCStr::barcodes);
   if (!barcodes) {
     barcodes = std::make_shared<GenEventBarcodes>();
-    e->add_attribute(s_barcodePluralStr, barcodes);
+    e->add_attribute(HepMCStr::barcodes, barcodes);
   }
   // force re-parsing as calling barcodes->is_parsed() returns true here
   barcodes->fillAttribute(e);
 }
 
-inline ConstGenVertexPtr  barcode_to_vertex(const GenEvent* e, int id ) {
+inline ConstGenVertexPtr  barcode_to_vertex(const GenEvent* e, int id) {
   // Prefer to use optimized GenEvent barcodes attribute
-  const auto &barcodes = e->attribute<GenEventBarcodes> (s_barcodePluralStr);
+  const auto &barcodes = e->attribute<GenEventBarcodes> (HepMCStr::barcodes);
   if (barcodes) {
     ConstGenVertexPtr ptr = barcodes->barcode_to_vertex (id);
     if (ptr) return ptr;
   }
   // Fallback to unoptimized GenVertex barcode attribute
   const auto eventAttributes = e->attributes(); // this makes a copy
-  const auto barcodeAttributeIt = eventAttributes.find(s_barcodeStr);
+  const auto barcodeAttributeIt = eventAttributes.find(HepMCStr::barcode);
   const bool hasBarcodeAttribute = barcodeAttributeIt != eventAttributes.end();
 
   const auto &vertices = e->vertices();
@@ -435,23 +434,23 @@ inline ConstGenVertexPtr  barcode_to_vertex(const GenEvent* e, int id ) {
   }
   // No barcodes attribute, so assume that we are passing the id member variable instead of a barcode
   if (-id > 0 && -id <= static_cast<int>(vertices.size())) {
-    if (!vertices[-id-1]->attribute<HepMC3::IntAttribute>(s_barcodeStr)) {
+    if (!vertices[-id-1]->attribute<HepMC3::IntAttribute>(HepMCStr::barcode)) {
       return vertices[-id-1];
     }
   }
   return  HepMC3::ConstGenVertexPtr();
 }
 
-inline ConstGenParticlePtr  barcode_to_particle(const GenEvent* e, int id ) {
+inline ConstGenParticlePtr  barcode_to_particle(const GenEvent* e, int id) {
   // Prefer to use optimized GenEvent barcodes attribute
-  const auto &barcodes = e->attribute<GenEventBarcodes> (s_barcodePluralStr);
+  const auto &barcodes = e->attribute<GenEventBarcodes> (HepMCStr::barcodes);
   if (barcodes) {
     ConstGenParticlePtr ptr = barcodes->barcode_to_particle (id);
     if (ptr) return ptr;
   }
   // Fallback to unoptimized GenParticle barcode attribute
   const auto eventAttributes = e->attributes(); // this makes a copy
-  const auto barcodeAttributeIt = eventAttributes.find(s_barcodeStr);
+  const auto barcodeAttributeIt = eventAttributes.find(HepMCStr::barcode);
   const bool hasBarcodeAttribute = barcodeAttributeIt != eventAttributes.end();
 
   const auto &particles = e->particles();
@@ -475,23 +474,23 @@ inline ConstGenParticlePtr  barcode_to_particle(const GenEvent* e, int id ) {
   }
   // No barcodes attribute, so assume that we are passing the id member variable instead of a barcode
   if (id > 0 && id <= static_cast<int>(particles.size())) {
-    if (!particles[id-1]->attribute<HepMC3::IntAttribute>(s_barcodeStr)) {
+    if (!particles[id-1]->attribute<HepMC3::IntAttribute>(HepMCStr::barcode)) {
       return particles[id-1];
     }
   }
   return  HepMC3::ConstGenParticlePtr();
 }
 
-inline GenVertexPtr  barcode_to_vertex(GenEvent* e, int id ) {
+inline GenVertexPtr  barcode_to_vertex(GenEvent* e, int id) {
   // Prefer to use optimized GenEvent barcodes attribute
-  const auto &barcodes = e->attribute<GenEventBarcodes> (s_barcodePluralStr);
+  const auto &barcodes = e->attribute<GenEventBarcodes> (HepMCStr::barcodes);
   if (barcodes) {
     GenVertexPtr ptr = barcodes->barcode_to_vertex (id);
     if (ptr) return ptr;
   }
   // Fallback to unoptimized GenVertex barcode attribute
   const auto eventAttributes = e->attributes(); // this makes a copy
-  const auto barcodeAttributeIt = eventAttributes.find(s_barcodeStr);
+  const auto barcodeAttributeIt = eventAttributes.find(HepMCStr::barcode);
   const bool hasBarcodeAttribute = barcodeAttributeIt != eventAttributes.end();
 
   const auto &vertices = e->vertices();
@@ -515,23 +514,23 @@ inline GenVertexPtr  barcode_to_vertex(GenEvent* e, int id ) {
   }
   // No barcodes attribute, so assume that we are passing the id member variable instead of a barcode
   if (-id > 0 && -id <= static_cast<int>(vertices.size())) {
-    if (!vertices[-id-1]->attribute<HepMC3::IntAttribute>(s_barcodeStr)) {
+    if (!vertices[-id-1]->attribute<HepMC3::IntAttribute>(HepMCStr::barcode)) {
       return vertices[-id-1];
     }
   }
   return  HepMC3::GenVertexPtr();
 }
 
-inline GenParticlePtr  barcode_to_particle(GenEvent* e, int id ) {
+inline GenParticlePtr  barcode_to_particle(GenEvent* e, int id) {
   // Prefer to use optimized GenEvent barcodes attribute
-  const auto &barcodes = e->attribute<GenEventBarcodes> (s_barcodePluralStr);
+  const auto &barcodes = e->attribute<GenEventBarcodes> (HepMCStr::barcodes);
   if (barcodes) {
     GenParticlePtr ptr = barcodes->barcode_to_particle (id);
     if (ptr) return ptr;
   }
   // Fallback to unoptimized GenParticle barcode attribute
   const auto eventAttributes = e->attributes(); // this makes a copy
-  const auto barcodeAttributeIt = eventAttributes.find(s_barcodeStr);
+  const auto barcodeAttributeIt = eventAttributes.find(HepMCStr::barcode);
   const bool hasBarcodeAttribute = barcodeAttributeIt != eventAttributes.end();
 
   const auto &particles = e->particles();
@@ -555,7 +554,7 @@ inline GenParticlePtr  barcode_to_particle(GenEvent* e, int id ) {
   }
   // No barcodes attribute, so assume that we are passing the id member variable instead of a barcode
   if (id > 0 && id <= static_cast<int>(particles.size())) {
-    if (!particles[id-1]->attribute<HepMC3::IntAttribute>(s_barcodeStr)) {
+    if (!particles[id-1]->attribute<HepMC3::IntAttribute>(HepMCStr::barcode)) {
       return particles[id-1];
     }
   }
@@ -563,41 +562,41 @@ inline GenParticlePtr  barcode_to_particle(GenEvent* e, int id ) {
 }
 
 inline int mpi(const GenEvent& evt) {
-    std::shared_ptr<HepMC3::IntAttribute> A_mpi=evt.attribute<HepMC3::IntAttribute>("mpi");
-    return A_mpi?(A_mpi->value()):0;
+    std::shared_ptr<HepMC3::IntAttribute> A_mpi = evt.attribute<HepMC3::IntAttribute>(HepMCStr::mpi);
+    return A_mpi ? (A_mpi->value()) : 0;
 }
 inline int mpi(const GenEvent* evt) {
-    std::shared_ptr<HepMC3::IntAttribute> A_mpi=evt->attribute<HepMC3::IntAttribute>("mpi");
-    return A_mpi?(A_mpi->value()):0;
+    std::shared_ptr<HepMC3::IntAttribute> A_mpi = evt->attribute<HepMC3::IntAttribute>(HepMCStr::mpi);
+    return A_mpi ? (A_mpi->value()) : 0;
 }
 
 inline int signal_process_id(const GenEvent& evt) {
-    std::shared_ptr<HepMC3::IntAttribute> A_signal_process_id=evt.attribute<HepMC3::IntAttribute>("signal_process_id");
-    return A_signal_process_id?(A_signal_process_id->value()):0;
+    std::shared_ptr<HepMC3::IntAttribute> A_signal_process_id = evt.attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_id);
+    return A_signal_process_id ? (A_signal_process_id->value()) : 0;
 }
 inline int signal_process_id(const GenEvent* evt) {
-    std::shared_ptr<HepMC3::IntAttribute> A_signal_process_id=evt->attribute<HepMC3::IntAttribute>("signal_process_id");
-    return A_signal_process_id?(A_signal_process_id->value()):0;
+    std::shared_ptr<HepMC3::IntAttribute> A_signal_process_id = evt->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_id);
+    return A_signal_process_id ? (A_signal_process_id->value()) : 0;
 }
-inline void set_signal_process_id(GenEvent* e, const int i=0) {
+inline void set_signal_process_id(GenEvent* e, const int i = 0) {
     std::shared_ptr<HepMC3::IntAttribute> signal_process_id = std::make_shared<HepMC3::IntAttribute>(i);
-    e->add_attribute("signal_process_id",std::move(signal_process_id));
+    e->add_attribute(HepMCStr::signal_process_id, std::move(signal_process_id));
 }
-inline void set_mpi(GenEvent* e, const int i=0) {
+inline void set_mpi(GenEvent* e, const int i = 0) {
     std::shared_ptr<HepMC3::IntAttribute> mpi = std::make_shared<HepMC3::IntAttribute>(i);
-    e->add_attribute("mpi",std::move(mpi));
+    e->add_attribute(HepMCStr::mpi, std::move(mpi));
 }
 inline void set_random_states(GenEvent* e, std::vector<long int>& a) {
-    e->add_attribute("random_states",std::make_shared<HepMC3::VectorLongIntAttribute>(a));
+    e->add_attribute(HepMCStr::random_states, std::make_shared<HepMC3::VectorLongIntAttribute>(a));
 }
 template <class T> void set_signal_process_vertex(GenEvent* e, T& v) {
     if (!v || !e) return;
 /* AV: HepMC2 adds the vertex to event */
     e->add_vertex(v);
-    v->add_attribute("signal_process_vertex",std::make_shared<HepMC3::IntAttribute>(1));
+    v->add_attribute(HepMCStr::signal_process_vertex, std::make_shared<HepMC3::IntAttribute>(1));
 }
-inline ConstGenVertexPtr signal_process_vertex(const GenEvent* e) { for (auto v: e->vertices()) if (v->attribute<HepMC3::IntAttribute>("signal_process_vertex")) return v; return nullptr; }
-inline      GenVertexPtr signal_process_vertex(GenEvent* e) { for (auto v: e->vertices()) if (v->attribute<HepMC3::IntAttribute>("signal_process_vertex")) return v; return nullptr; }
+inline ConstGenVertexPtr signal_process_vertex(const GenEvent* e) { for (auto& v: e->vertices()) if (v->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_vertex)) return v; return nullptr; }
+inline      GenVertexPtr signal_process_vertex(GenEvent* e) { for (auto& v: e->vertices()) if (v->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_vertex)) return v; return nullptr; }
 inline bool valid_beam_particles(const GenEvent* e) { 
   if (!e) return false; 
   size_t nBeams = 0;
@@ -608,13 +607,13 @@ inline bool valid_beam_particles(const GenEvent* e) {
 
 template <class T> bool suggest_barcode(T& p, int i) {
   if (!p->parent_event()) return false;
-  auto barcodes = p->parent_event()->template attribute<GenEventBarcodes> (s_barcodePluralStr);
+  auto barcodes = p->parent_event()->template attribute<GenEventBarcodes> (HepMCStr::barcodes);
   if (!barcodes) {
     barcodes = std::make_shared<GenEventBarcodes>();
-    p->parent_event()->add_attribute(s_barcodePluralStr, barcodes);
+    p->parent_event()->add_attribute(HepMCStr::barcodes, barcodes);
   }
   barcodes->remove(p);
-  bool ret = p->add_attribute(s_barcodeStr,std::make_shared<HepMC3::IntAttribute>(i));
+  const bool ret = p->add_attribute(HepMCStr::barcode, std::make_shared<HepMC3::IntAttribute>(i));
   if (ret) barcodes->add(p);
   return ret;
 }
@@ -641,11 +640,11 @@ inline GenEvent::particle_iterator  begin(HepMC::GenEvent& e) { return e.particl
 inline GenEvent::particle_iterator  end(HepMC::GenEvent& e) { return e.particles_end(); }
 inline GenEvent::particle_const_iterator  begin(const HepMC::GenEvent& e) { return e.particles_begin(); }
 inline GenEvent::particle_const_iterator  end(const HepMC::GenEvent& e) { return e.particles_end(); }
-inline GenEvent* newGenEvent(const int a, const int b ) { return new GenEvent(a,b); }
+inline GenEvent* newGenEvent(const int a, const int b) { return new GenEvent(a,b); }
 inline GenVertex* signal_process_vertex(const GenEvent* e) { return e->signal_process_vertex(); }
 inline void fillBarcodesAttribute(GenEvent* ) { }
-inline GenVertex* barcode_to_vertex(const GenEvent* e, int id ) {return  e->barcode_to_vertex(id);}
-inline GenParticle* barcode_to_particle(const GenEvent* e, int id ) {return  e->barcode_to_particle(id);}
+inline GenVertex* barcode_to_vertex(const GenEvent* e, int id) {return  e->barcode_to_vertex(id);}
+inline GenParticle* barcode_to_particle(const GenEvent* e, int id) {return  e->barcode_to_particle(id);}
 inline int mpi(const GenEvent& e) {
     return e.mpi();
 }

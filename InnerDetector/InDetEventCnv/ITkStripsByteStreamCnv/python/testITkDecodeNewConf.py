@@ -6,16 +6,16 @@ if __name__ == "__main__":
     from AthenaConfiguration.AllConfigFlags import initConfigFlags
     flags = initConfigFlags()
     flags.Input.Files = ["/cvmfs/atlas-nightlies.cern.ch/repo/data/data-art/ITkStrip/data_test.00242020.EventStorage_StreamBSFileOutput.daq.RAW._lb0002._Athena._0001.data"]
-    flags.IOVDb.GlobalTag = "OFLCOND-MC15c-SDR-14-05"
+    from AthenaConfiguration.TestDefaults import defaultConditionsTags, defaultGeometryTags
+    flags.IOVDb.GlobalTag = defaultConditionsTags.RUN4_MC
     flags.Input.isMC = True
-    from AthenaConfiguration.TestDefaults import defaultGeometryTags
     flags.GeoModel.AtlasVersion = defaultGeometryTags.RUN4
     flags.Detector.GeometryITkStrip = True
     flags.ITk.Geometry.AllLocal = False
 
     # We want to keet the commented code for debugging
-    #from AthenaCommon.Constants import DEBUG
-    #flags.Exec.OutputLevel=DEBUG
+    # from AthenaCommon.Constants import DEBUG
+    # flags.Exec.OutputLevel=DEBUG
 
     #flags.Output.RDOFileName = "RDO.pool.root"    
 

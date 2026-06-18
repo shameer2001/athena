@@ -16,23 +16,22 @@
 
 // GeneratorObjectsTPCnv includes
 #include "GeneratorObjectsTPCnv/McEventCollectionCnv_p7.h"
-#include "HepMC3AccessStrings.h"
 #include "HepMcDataPool.h"
 #include "GenInterfaces/IHepMCWeightSvc.h"
 #include "McEventCollectionCnv_utils.h"
+#include "AtlasHepMC/AttributeNames.h"
 #include "GaudiKernel/ThreadLocalContext.h"
 
 
-using namespace GeneratorObjectsTPCnv;
 static const std::set<std::string> attributes_to_ignore {
-      "barcodes","barcode",
-      "flows","flow1","flow2","flow3",
-      "theta", "phi",
-      "mpi",
-      "signal_process_id",
-      "signal_vertex_id", 
-      "filterWeight", "filterHT", "filterMET",
-      "event_scale","alphaQCD","alphaQED","random_states","weights",
+  HepMCStr::barcodes,HepMCStr::barcode,
+  HepMCStr::flows,HepMCStr::flow1,HepMCStr::flow2,HepMCStr::flow3,
+  HepMCStr::theta, HepMCStr::phi,
+  HepMCStr::mpi,
+  HepMCStr::signal_process_id,
+  HepMCStr::signal_vertex_id,
+  HepMCStr::filterWeight, HepMCStr::filterHT, HepMCStr::filterMET,
+  HepMCStr::event_scale,HepMCStr::alphaQCD,HepMCStr::alphaQED,HepMCStr::random_states,HepMCStr::weights,
       "GenCrossSection","GenPdfInfo","GenHeavyIon"};
 
 ///////////////////////////////////////////////////////////////////
@@ -102,24 +101,24 @@ void McEventCollectionCnv_p7::persToTrans( const McEventCollection_p7* persObj,
       genEvt        =  datapools.getGenEvent();
     }
 #ifdef HEPMC3
-    genEvt->add_attribute ("barcodes", std::make_shared<HepMC::GenEventBarcodes>());
+    genEvt->add_attribute (HepMCStr::barcodes, std::make_shared<HepMC::GenEventBarcodes>());
     for (unsigned int i = 0; i < persEvt.m_e_attribute_id.size(); ++i) {
       if (attributes_to_ignore.count(persEvt.m_e_attribute_name[i])) continue;
       genEvt->add_attribute(persEvt.m_e_attribute_name[i], std::make_shared<HepMC3::StringAttribute>(persEvt.m_e_attribute_string[i]), persEvt.m_e_attribute_id[i]);
     }
     ///Note: the code above takes care about all the attributes: CS, HI, etc. ANd the code below is needed only for the compatibility
 
-    genEvt->add_attribute(signalProcessIdStr, std::make_shared<HepMC3::IntAttribute>(persEvt.m_signalProcessId));
+    genEvt->add_attribute(HepMCStr::signal_process_id, std::make_shared<HepMC3::IntAttribute>(persEvt.m_signalProcessId));
     genEvt->set_event_number(persEvt.m_eventNbr);
-    genEvt->add_attribute(mpiStr, std::make_shared<HepMC3::IntAttribute>(persEvt.m_mpi));
-    genEvt->add_attribute(eventScaleStr, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_eventScale));
-    genEvt->add_attribute(alphaQcdStr, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_alphaQCD));
-    genEvt->add_attribute(alphaQedStr, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_alphaQED));
-    genEvt->add_attribute(filterWeightStr, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_filterWeight));
-    genEvt->add_attribute(filterHtStr, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_filterHT));
-    genEvt->add_attribute(filterMetStr, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_filterMET));
+    genEvt->add_attribute(HepMCStr::mpi, std::make_shared<HepMC3::IntAttribute>(persEvt.m_mpi));
+    genEvt->add_attribute(HepMCStr::event_scale, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_eventScale));
+    genEvt->add_attribute(HepMCStr::alphaQCD, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_alphaQCD));
+    genEvt->add_attribute(HepMCStr::alphaQED, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_alphaQED));
+    genEvt->add_attribute(HepMCStr::filterWeight, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_filterWeight));
+    genEvt->add_attribute(HepMCStr::filterHT, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_filterHT));
+    genEvt->add_attribute(HepMCStr::filterMET, std::make_shared<HepMC3::DoubleAttribute>(persEvt.m_filterMET));
     genEvt->weights()= persEvt.m_weights;
-    genEvt->add_attribute(randomStatesStr, std::make_shared<HepMC3::VectorLongIntAttribute>(persEvt.m_randomStates));
+    genEvt->add_attribute(HepMCStr::random_states, std::make_shared<HepMC3::VectorLongIntAttribute>(persEvt.m_randomStates));
 
     genEvt->set_units(static_cast<HepMC3::Units::MomentumUnit>(persEvt.m_momentumUnit),
                       static_cast<HepMC3::Units::LengthUnit>(persEvt.m_lengthUnit));
@@ -399,25 +398,25 @@ void McEventCollectionCnv_p7::transToPers( const McEventCollection* transObj,
         }
       }
 
-      auto A_mpi=genEvt->attribute<HepMC3::IntAttribute>(mpiStr);
-      auto A_signal_process_id=genEvt->attribute<HepMC3::IntAttribute>(signalProcessIdStr);
-      auto A_event_scale=genEvt->attribute<HepMC3::DoubleAttribute>(eventScaleStr);
-      auto A_alphaQCD=genEvt->attribute<HepMC3::DoubleAttribute>(alphaQcdStr);
-      auto A_alphaQED=genEvt->attribute<HepMC3::DoubleAttribute>(alphaQedStr);
-      auto A_filterWeight=genEvt->attribute<HepMC3::DoubleAttribute>(filterWeightStr);
-      auto A_filterHT=genEvt->attribute<HepMC3::DoubleAttribute>(filterHtStr);
-      auto A_filterMET=genEvt->attribute<HepMC3::DoubleAttribute>(filterMetStr);
+      auto A_mpi=genEvt->attribute<HepMC3::IntAttribute>(HepMCStr::mpi);
+      auto A_signal_process_id=genEvt->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_id);
+      auto A_event_scale=genEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::event_scale);
+      auto A_alphaQCD=genEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::alphaQCD);
+      auto A_alphaQED=genEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::alphaQED);
+      auto A_filterWeight=genEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::filterWeight);
+      auto A_filterHT=genEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::filterHT);
+      auto A_filterMET=genEvt->attribute<HepMC3::DoubleAttribute>(HepMCStr::filterMET);
       auto signal_process_vertex = HepMC::signal_process_vertex(genEvt);
 
       // If signal vertex not found on the vertices, look on the event (Sherpa)
       if (!signal_process_vertex) {
-        auto event_spv = genEvt->attribute<HepMC3::IntAttribute>("signal_process_vertex");
+        auto event_spv = genEvt->attribute<HepMC3::IntAttribute>(HepMCStr::signal_process_vertex);
 
         // If the attribute exists, get the vertex
         if (event_spv) signal_process_vertex = genEvt->vertices().at(-event_spv->value()-1);
       }
 
-      auto A_random_states=genEvt->attribute<HepMC3::VectorLongIntAttribute>(randomStatesStr);
+      auto A_random_states=genEvt->attribute<HepMC3::VectorLongIntAttribute>(HepMCStr::random_states);
       auto beams=genEvt->beams();
       persObj->m_genEvents.
       emplace_back(A_signal_process_id?(A_signal_process_id->value()):-1,
@@ -451,8 +450,8 @@ void McEventCollectionCnv_p7::transToPers( const McEventCollection* transObj,
      persEvt.m_e_attribute_string.clear();
      for (auto& attmap: e_atts) {
        if (attributes_to_ignore.count(attmap.first)) continue;
-       if (attmap.first == "ShadowParticle") continue;
-       if (attmap.first == "ShadowParticleId") continue;
+       if (attmap.first == HepMCStr::ShadowParticle) continue;
+       if (attmap.first == HepMCStr::ShadowParticleId) continue;
        for (auto& att: attmap.second) {
          persEvt.m_e_attribute_name.push_back(attmap.first);
          persEvt.m_e_attribute_id.push_back(att.first);
@@ -660,7 +659,7 @@ McEventCollectionCnv_p7::createGenVertex( const McEventCollection_p7& persEvt,
   vtx->set_status(persVtx.m_id);
   // cast from std::vector<float> to std::vector<double>
   std::vector<double> weights( persVtx.m_weights.begin(), persVtx.m_weights.end() );
-  vtx->add_attribute("weights",std::make_shared<HepMC3::VectorDoubleAttribute>(weights));
+  vtx->add_attribute(HepMCStr::weights,std::make_shared<HepMC3::VectorDoubleAttribute>(weights));
   HepMC::suggest_barcode (vtx, persVtx.m_barcode);
   // handle the in-going (orphans) particles
   const unsigned int nPartsIn = persVtx.m_particlesIn.size();
@@ -721,8 +720,8 @@ McEventCollectionCnv_p7::createGenParticle( const GenParticle_p7& persPart,
 #ifdef HEPMC3
   p->set_pdg_id(              persPart.m_pdgId);
   p->set_status(              persPart.m_status);
-  p->add_attribute("phi",std::make_shared<HepMC3::DoubleAttribute>(persPart.m_phiPolarization));
-  p->add_attribute("theta",std::make_shared<HepMC3::DoubleAttribute>(persPart.m_thetaPolarization));
+  p->add_attribute(HepMCStr::phi,std::make_shared<HepMC3::DoubleAttribute>(persPart.m_phiPolarization));
+  p->add_attribute(HepMCStr::theta,std::make_shared<HepMC3::DoubleAttribute>(persPart.m_thetaPolarization));
   HepMC::suggest_barcode (p, persPart.m_barcode);
   p->set_generated_mass(persPart.m_generated_mass);
 
@@ -758,7 +757,7 @@ McEventCollectionCnv_p7::createGenParticle( const GenParticle_p7& persPart,
   flows.push_back(persPart.m_flow[iFlow].second );
   }
   //We construct it here as vector w/o gaps.
-  p->add_attribute("flows", std::make_shared<HepMC3::VectorIntAttribute>(flows));
+  p->add_attribute(HepMCStr::flows, std::make_shared<HepMC3::VectorIntAttribute>(flows));
 #else
   p->m_pdg_id              = persPart.m_pdgId;
   p->m_status              = persPart.m_status;
@@ -819,8 +818,8 @@ void McEventCollectionCnv_p7::writeGenVertex( const HepMC::ConstGenVertexPtr& vt
                                               McEventCollection_p7& persEvt )
 {
   const HepMC::FourVector& position = vtx->position();
-  auto A_weights=vtx->attribute<HepMC3::VectorDoubleAttribute>("weights");
-  auto A_barcode=vtx->attribute<HepMC3::IntAttribute>("barcode");
+  auto A_weights=vtx->attribute<HepMC3::VectorDoubleAttribute>(HepMCStr::weights);
+  auto A_barcode=vtx->attribute<HepMC3::IntAttribute>(HepMCStr::barcode);
   std::vector<float> weights;
   if (A_weights) {
     auto weights_d = A_weights->value();
@@ -901,9 +900,9 @@ int McEventCollectionCnv_p7::writeGenParticle( const HepMC::ConstGenParticlePtr&
   const bool useP2M2 = !(m2 > 0) &&   // !isTimelike
     (m2 < 0) &&   //  isSpacelike
     !(std::abs(m2) < 2.0*DBL_EPSILON*ene*ene); // !isLightlike
-    auto A_flows=p->attribute<HepMC3::VectorIntAttribute>("flows");
-    auto A_phi=p->attribute<HepMC3::DoubleAttribute>("phi");
-    auto A_theta=p->attribute<HepMC3::DoubleAttribute>("theta");
+    auto A_flows=p->attribute<HepMC3::VectorIntAttribute>(HepMCStr::flows);
+    auto A_phi=p->attribute<HepMC3::DoubleAttribute>(HepMCStr::phi);
+    auto A_theta=p->attribute<HepMC3::DoubleAttribute>(HepMCStr::theta);
 
   const short recoMethod = ( !useP2M2 ? 0: ( ene >= 0.? 1: 2 ) );
   persEvt.m_genParticles.
