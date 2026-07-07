@@ -22,7 +22,7 @@ INPUT_EVNT_FILE="/cvmfs/atlas-nightlies.cern.ch/repo/data/data-art/CampaignInput
 
 
 # Create HITS_SIM.pool.root file for latest release
-export ATHENA_CORE_NUMBER=8
+export ATHENA_CORE_NUMBER=16
 geometry=$(python -c "from AthenaConfiguration.TestDefaults import defaultGeometryTags; print(defaultGeometryTags.RUN3)")
 conditions=$(python -c "from AthenaConfiguration.TestDefaults import defaultConditionsTags; print(defaultConditionsTags.RUN3_MC)")
 # ttbar test
@@ -36,7 +36,7 @@ Sim_tf.py \
     --preInclude 'EVNTtoHITS:Campaigns.MC23eSimulationMultipleIoV' \
     --inputEVNTFile ${INPUT_EVNT_FILE} \
     --outputHITSFile "test.CA.HITS.pool.root" \
-    --maxEvents 1000 \
+    --maxEvents 10000 \
     --jobNumber 1 \
     --postExec 'with open("ConfigSimCA.pkl", "wb") as f: cfg.store(f)' \
     --imf False
