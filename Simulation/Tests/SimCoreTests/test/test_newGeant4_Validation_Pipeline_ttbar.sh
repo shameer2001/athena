@@ -36,7 +36,7 @@ Sim_tf.py \
     --preInclude 'EVNTtoHITS:Campaigns.MC23eSimulationMultipleIoV' \
     --inputEVNTFile ${INPUT_EVNT_FILE} \
     --outputHITSFile "test.CA.HITS.pool.root" \
-    --maxEvents 1000 \
+    --maxEvents 100000 \
     --jobNumber 1 \
     --postExec 'with open("ConfigSimCA.pkl", "wb") as f: cfg.store(f)' \
     --imf False
